@@ -51,12 +51,12 @@ func clockwork():
 func wheel(step):
 	start(19,19)
 	for i in 12:
-		var t=(i+step/4.0)*TAU/12
+		var t=(i+step/8.0)*TAU/12
 		b(roundi(8+8*cos(t)),roundi(8+8*sin(t)),3,3,"c58d4b")
 	oval(9,9,7,7,"e8b866")
 	oval(9,9,5,5,"3b2b22")
 	for i in 6:
-		var t=(i+step/4.0)*TAU/6
+		var t=(i+step/8.0)*TAU/6
 		l(9,9,9+6*cos(t),9+6*sin(t),BRASS)
 	oval(9,9,2,2,PAPER)
 	p(9,9,INK)

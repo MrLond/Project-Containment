@@ -5,16 +5,27 @@ const TILE := Vector2(80,44)
 const UNIT := TILE*PX
 const SPRITES = preload("res://assets/people.png")
 var art = preload("res://scripts/art.gd").new()
-var sim
+var motion=preload("res://scripts/motion.gd").new()
+var sim:
+	set(value):
+		if sim:
+			sim.stepped.disconnect(on_step)
+			sim.restored.disconnect(reset_fx)
+		sim=value
+		if sim:
+			sim.stepped.connect(on_step)
+			sim.restored.connect(reset_fx)
+			reset_fx()
 var debug_routes = false
 var zoom := 2.45
+var lens := 2.45
 var jobs := {}
 var shutters := {}
-var moving := {}
 var busy := {}
 var effects := 0
-var occupied := {}
-const STATIONS=[-48,-29,-10,10,29,48]
+
+func on_step():
+	motion.snapshot(sim)
 
 func repair(pos):
 	if jobs.size()<5:
@@ -23,15 +34,16 @@ func repair(pos):
 func reset_fx():
 	jobs.clear()
 	shutters.clear()
+	motion.reset(sim)
 
 func sprite(role,id,frame,pos,facing=1):
 	var region = Rect2(frame*26,(art.actors[role]*3+id%3)*26,26,26)
-	var dst=Rect2(pos.round()-Vector2(12,25),Vector2(facing*26,26))
+	var dst=Rect2(pos-Vector2(12,25),Vector2(facing*26,26))
 	draw_texture_rect_region(SPRITES,dst,region)
 
 func landscape():
 	var roof=sim.top_floor*77-38
-	var span=(size*PX/zoom).max(Vector2(2450,0))
+	var span=(size*PX/lens).max(Vector2(2450,0))
 	draw_rect(Rect2(-span.x,roof-260-span.y,2*span.x,span.y),Color("26333e"))
 	draw_rect(Rect2(-span.x,roof+1694,2*span.x,span.y),Color("1b181b"))
 	for i in 2:
@@ -44,73 +56,24 @@ func landscape():
 		draw_texture(art.terrain[i],Vector2(x,roof))
 		draw_texture(art.sky[i],Vector2(x,roof-260))
 	if sim.s.raiders or sim.s.alert:
-		var beacon=Color("ff6433") if int(sim.s.time*4)%2 else Color("692218")
+		var beacon=Color("ff6433") if int(motion.clock*4)%2 else Color("692218")
 		draw_rect(Rect2(-24,roof-79,48,3),beacon)
 	for enemy in sim.s.raiders:
 		if enemy.get("approach",0)>0:
-			var foot=Vector2(-enemy.approach*28*PX,roof-31).round()
+			var pose=motion.get_pose(sim,enemy)
+			var foot=pose.at(motion.alpha)
 			draw_rect(Rect2(foot-Vector2(9,1),Vector2(18,2)),Color("191b19"))
-			sprite("raid",enemy.id,6+int(sim.s.time*9+enemy.id)%4,foot)
+			sprite("raid",enemy.id,pose.frame(motion.alpha,motion.clock),foot)
 			draw_rect(Rect2(foot-Vector2(3,30),Vector2(6,2)),Color("ff693b"))
 			draw_rect(Rect2(foot-Vector2(1,28),Vector2(2,2)),Color("ff693b"))
 
-func frame_for(a):
-	var t=sim.s.time
-	var alert=sim.s.alert or sim.s.events or sim.s.raiders
-	var armed=a.role in ["guard","mtf","raid"]
-	if a.shot>0:
-		return 14
-	if a.progress>0:
-		var rush=alert and (armed or a.goal==a.home)
-		return (6 if rush else 2)+int(t*(10 if rush else 6)+a.id)%4
-	if a.working:
-		return (12 if a.role=="science" else 10)+int(t*4)%2
-	if armed and alert:
-		return 15
-	if a.role=="science" and a.pos==a.home and a.wait>0 and a.pos==a.goal:
-		return 10+int(t*3)%2
-	return 1 if int(t*2+a.id)%9==0 else 0
-
-func station(p,preferred):
-	# A presentation-only seat for idle agents. Preserve the walking path.
-	var mask=occupied.get(p,0)
-	if mask==63:
-		return preferred
-	var nearest=-1
-	var distance=INF
-	for i in STATIONS.size():
-		if mask & (1<<i):
-			continue
-		var gap=abs(STATIONS[i]-preferred)
-		if gap<distance:
-			distance=gap
-			nearest=i
-	occupied[p]=mask | (1<<nearest)
-	return STATIONS[nearest]
-
 func actor(a):
-	var vertical=a.pos.x==a.next.x and a.pos!=a.next
-	var offset=(a.id*17)%65-32
-	var pos=Vector2(a.pos).lerp(Vector2(a.next),a.progress)*UNIT
-	if vertical:
-		offset=0
-	elif a.working and a.pos!=a.home and a.progress==0 and a.role in ["science","d"]:
-		offset=-34 if a.role=="science" else 31
-	elif a.pos==a.home and a.role=="science" and a.progress==0 and a.wait>0:
-		offset=10
-	if a.progress==0 and not vertical:
-		offset=station(a.pos,offset)
-	pos+=Vector2(offset,26)
-	pos=pos.round()
-	var direction=1 if (a.role=="science" and a.pos==a.home and a.progress==0) else a.facing
-	if a.working and a.pos!=a.home and a.progress==0 and a.role in ["science","d"]:
-		direction=1 if offset<0 else -1
-	if zoom>=1.15:
+	var pose=motion.get_pose(sim,a)
+	var pos=pose.at(motion.alpha)
+	var direction=pose.direction
+	if lens>=1.15:
 		draw_rect(Rect2(pos-Vector2(7,1),Vector2(15,2)),Color("1214139e"))
-	var frame=frame_for(a)
-	if a.role=="science" and a.pos==a.home and frame in [10,11] and offset!=10:
-		frame=0
-	sprite(a.role,a.id,frame,pos,direction)
+	sprite(a.role,a.id,pose.frame(motion.alpha,motion.clock),pos,direction)
 	if a.shot>0:
 		var tip=pos+Vector2(14*direction,-15)
 		draw_line(tip,tip+Vector2(8*direction,-1),Color("ffb14d"),3)
@@ -122,7 +85,7 @@ func actor(a):
 	if a.hp < max_hp:
 		draw_rect(Rect2(pos-Vector2(8,28),Vector2(16,2)),Color("652c28"))
 		draw_rect(Rect2(pos-Vector2(8,28),Vector2(16*maxf(0,a.hp/max_hp),2)),Color("aec279"))
-	elif zoom>=4.0 and a.role=="d":
+	elif lens>=4.0 and a.role=="d":
 		draw_string(ThemeDB.fallback_font,pos-Vector2(10,26),"D-%03d"%a.id,0,-1,6,Color("ffe2aa"))
 	if debug_routes:
 		var p = a.pos
@@ -138,16 +101,17 @@ func actor(a):
 func item(id,foot):
 	var index=art.OBJECTS.find(id)
 	if index>=0:
-		draw_texture_rect_region(art.details,Rect2(foot.round()-Vector2(12,20),Vector2(24,20)),Rect2(70+index*25,22,24,20))
+		draw_texture_rect_region(art.details,Rect2(foot-Vector2(12,20),Vector2(24,20)),Rect2(70+index*25,22,24,20))
 
 func machine(base,id,active,missing):
 	if id=="914":
-		var frame=int(sim.s.time*9)%4 if active else 0
+		var rotation=motion.rotor+motion.rotation*motion.alpha
+		var frame=floori(rotation)%8
 		for i in 2:
-			var offset=frame if i==0 else (4-frame)%4
+			var offset=frame if i==0 else (8-frame)%8
 			draw_texture_rect_region(art.details,Rect2(base+Vector2(47+25*i,24),Vector2(19,19)),Rect2(70+20*offset,0,19,19))
 		if active:
-			draw_rect(Rect2(base+Vector2(69,22+frame),Vector2(3,5)),Color("f7c77b"))
+			draw_rect(Rect2(base+Vector2(69,23+sin(rotation*PI/4)*2),Vector2(3,5)),Color("f7c77b"))
 	elif id=="500":
 		if not missing:
 			item(id,base+Vector2(58,45))
@@ -162,30 +126,38 @@ func machine(base,id,active,missing):
 		item(id,base+Vector2(70,44))
 		for i in 3:
 			var x=60+i*9
-			draw_rect(Rect2(base+Vector2(x,47),Vector2(1,4+int(sim.s.time*7+i*2)%9)),Color("a7402f"))
+			draw_rect(Rect2(base+Vector2(x,47),Vector2(1,4+int(motion.clock*7+i*2)%9)),Color("a7402f"))
 
-func sealed(p,origin):
+func shutter_fraction(p):
 	var closed=false
 	for q in sim.links[p]:
 		if sim.blocked(q):
 			closed=true
-	var state=shutters.get(p,[false,-1.0])
-	if closed!=state[0]:
-		state=[closed,sim.s.time-(1.0 if sim.s.speed==0 else 0.0)]
+	var state=shutters.get(p)
+	if state==null or state.id!=sim.s.rooms[p].id:
+		state={"id":sim.s.rooms[p].id,"target":closed,"from":float(closed),"since":motion.clock}
 		shutters[p]=state
-	var portion=clampf((sim.s.time-state[1])*3.6,0,1)
-	var height=roundi(39*(portion if closed else 1-portion))
+	var elapsed=motion.clock-state.since
+	var portion=lerpf(state.from,float(state.target),smoothstep(0,0.38,elapsed))
+	if closed!=state.target:
+		state.from=portion
+		state.target=closed
+		state.since=motion.clock
+	return portion
+
+func sealed(p,origin):
+	var height=39*shutter_fraction(p)
 	if height:
 		var left=origin+Vector2(56,20)
 		draw_rect(Rect2(left,Vector2(28,height)),Color("4b514d"))
-		for i in range(0,height,5):
+		for i in range(0,floori(height),5):
 			draw_rect(Rect2(left+Vector2(0,i),Vector2(28,2)),Color("222624"))
 		draw_rect(Rect2(left+Vector2(0,height-2),Vector2(28,2)),Color("c68d34"))
-	if closed:
+	if shutters[p].target:
 		draw_rect(Rect2(origin+Vector2(63,15),Vector2(14,2)),Color("ff4932"))
 
 func damage(origin,r):
-	var t=sim.s.time+r.id*1.6
+	var t=motion.clock+r.id*1.6
 	var point=origin+{"control":Vector2(20,41),"lab":Vector2(90,39)}.get(r.kind,Vector2(24,28))
 	if r.scp=="871":
 		point=origin+Vector2(28,45)
@@ -197,7 +169,7 @@ func damage(origin,r):
 	draw_line(origin+Vector2(106,14),origin+Vector2(91,26),Color("232122"),2)
 	draw_line(origin+Vector2(91,26),origin+Vector2(95,31),Color("232122"),2)
 	draw_line(origin+Vector2(95,31),origin+Vector2(86,44),Color("232122"),1)
-	if effects>=12 or zoom<0.92:
+	if effects>=12 or lens<0.92:
 		return
 	effects+=1
 	for i in 6:
@@ -209,25 +181,11 @@ func damage(origin,r):
 	if fposmod(t,5)<0.16:
 		draw_rect(Rect2(origin+Vector2(18,9),Vector2(29,4)),Color("282724"))
 
-func lifted(a):
-	var y=lerpf(a.pos.y,a.next.y,a.progress)
-	moving[a.pos]=y
-	moving[a.next]=y
-
 func cabin(p,origin):
-	if not moving.has(p):
-		var above=p+Vector2i.UP
-		if above in sim.s.rooms and sim.s.rooms[above].kind=="lift":
-			return
-		var below=p+Vector2i.DOWN
-		while below in sim.s.rooms and sim.s.rooms[below].kind=="lift":
-			if moving.has(below):
-				return
-			below+=Vector2i.DOWN
-	var y=moving.get(p,float(p.y))
-	if y!=float(p.y) and abs(y-p.y)>0.5:
+	var key=motion.shaft(sim,p)
+	var c=motion.cabins.get(key)
+	var y=lerpf(c.start,c.end,motion.alpha) if c else key.y*UNIT.y
+	if floori(y/UNIT.y+0.5)!=p.y:
 		return
-	if abs(y-p.y)==0.5 and p.y>y:
-		return
-	var offset=Vector2(36,15+roundi((y-p.y)*77))
+	var offset=Vector2(36,15+y-p.y*UNIT.y)
 	draw_texture_rect_region(art.details,Rect2(origin+offset,Vector2(68,49)),Rect2(0,0,68,49))

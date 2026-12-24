@@ -40,7 +40,10 @@ func run():
 	await press("Построить")
 	var p = Vector2i(2,0)
 	assert(game.sim.s.rooms.has(p))
-	await tap((Vector2(p)*game.view.TILE-game.view.center)*game.view.zoom+game.size/2)
+	# Tap the displayed tile, including during the automatic pan after building.
+	var point=(Vector2(p)*game.view.TILE-game.view.eye)*game.view.lens+game.size/2
+	assert(game.get_rect().has_point(point))
+	await tap(point)
 	await press("SCP-871")
 	assert(game.sim.locate("871")==p)
 	assert(is_equal_approx(game.sim.s.cash,start-25000.0))

@@ -142,8 +142,7 @@ func start(fresh):
 		return
 	page = ""
 	open_menu("end" if sim.s.end else "")
-	view.reset_fx()
-	view.focus_at(Vector2i.ZERO)
+	view.focus_at(Vector2i.ZERO,true)
 	if not testing and not Save.write(sim.s):
 		message("Ошибка записи")
 
@@ -366,7 +365,7 @@ func reveal_cell():
 	var margin = view.TILE*view.zoom*0.5
 	if pt.x+margin.x > panel.position.x or pt.x < margin.x or pt.y<80+margin.y or pt.y>size.y-80-margin.y:
 		view.center = Vector2(chosen)*view.TILE+Vector2((size.x-panel.position.x)*0.5/view.zoom,0)
-		view.clamp_camera()
+		view.clamp_camera(false)
 
 func dev_money():
 	if OS.is_debug_build():

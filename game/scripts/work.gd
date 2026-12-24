@@ -30,10 +30,18 @@ static func duty(m,a):
 		a.wait -= m.STEP
 		return
 	a.working = false
-	a.wait = m.rng.randf_range(0.7,2.4)
 	if a.role == "guard":
+		a.wait = m.rng.randf_range(0.6,1.5)
 		a.goal = m.cells[m.rng.randi_range(0,m.cells.size()-1)]
-	elif a.role == "mtf":
+		if a.goal==a.pos or m.step(a.pos,a.goal)==m.NONE:
+			a.goal=a.pos
+			for q in m.links[a.pos]:
+				if m.blocked(q)==m.blocked(a.pos):
+					a.goal=q
+					break
+		return
+	a.wait = m.rng.randf_range(0.7,2.4)
+	if a.role == "mtf":
 		a.goal = a.home
 	elif a.pos != a.home:
 		if a.pos in m.chambers and m.s.rooms[a.pos].scp and not m.blocked(a.pos) and m.s.rooms[a.pos].scp not in m.s.events:

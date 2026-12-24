@@ -11,7 +11,7 @@ func _initialize():
 	assert(atlas.save_png("res://assets/rooms.png")==OK)
 	var details=Image.create_empty(256,64,false,Image.FORMAT_RGBA8)
 	details.blit_rect(rooms.cabin(),Rect2i(0,0,68,49),Vector2i.ZERO)
-	for i in 4:
+	for i in 8:
 		details.blit_rect(rooms.wheel(i),Rect2i(0,0,19,19),Vector2i(70+i*20,0))
 	var items=preload("res://tests/paint/items.gd").new()
 	for j in Atlas.OBJECTS.size():

@@ -9,7 +9,7 @@ const UNIFORM={
 	"tech":["495455","788585","293638"]
 }
 
-func body(role,v,n):
+func body(role,v,n,sub=0):
 	start(26,26)
 	var cloth=UNIFORM[role]
 	var suit=cloth[0]
@@ -18,22 +18,38 @@ func body(role,v,n):
 	var skin=["d19870","a06b49","dfb38b"][v]
 	var hair=["4e372d","292627","91806a"][v]
 	var armed=role in ["guard","mtf","raid"]
-	var walking=n>=2 and n<=9
-	var run=n in [6,7,8,9]
-	var working=n in [10,11,12,13]
-	var aim=n>=14
+	var walking=n>=8 and n<24
+	var run=n>=16 and n<24
+	var working=n>=24 and n<40
+	var aim=n>=40
+	var beat=n%8
 	var lean=2 if run or working else 1 if aim else 0
-	var bob=1 if (walking and n%2==1) or n==15 else 0
+	var bob=0
+	if walking:
+		bob=[0,1,0,-1,0,1,0,-1][beat] if run else [0,1,0,0,0,1,0,0][beat]
+	elif n<8:
+		bob=[0,0,0,1,1,1,0,0][beat]
+	elif working:
+		bob=[0,0,1,1,1,0,0,0][beat]
+	elif n==41:
+		bob=1
 	var x=11+lean
 	var y=2+bob
 	var ankle=[-1,1]
+	var lift=[0,0]
 	if walking:
-		ankle=[[-4,4],[0,2],[4,-4],[-1,1]][n%4]
+		for i in 2:
+			var step=(beat+4*i)%8
+			# Stance travels backwards by one eighth of a full stride per pose.
+			var reach=[-8,-4,0,4,8,4,0,-4] if run else [-6,-3,0,3,6,3,0,-3]
+			var height=[2,5,4,3,1,0,0,0] if run else [0,3,4,2,0,0,0,0]
+			ankle[i]=roundi(lerpf(reach[step],reach[(step+1)%8],sub/3.0))
+			lift[i]=roundi(lerpf(height[step],height[(step+1)%8],sub/3.0))
 	for i in 2:
 		var hip=9+i*3
-		var knee=hip+maxi(0,ankle[i])+lean
-		var boot=hip+ankle[i]*(1.4 if run else 1)
-		var dy=3 if walking and ((n%4==1 and i==0) or (n%4==3 and i==1)) else 0
+		var knee=hip+roundi(ankle[i]*0.48)+lift[i]+lean
+		var boot=hip+ankle[i]
+		var dy=lift[i]
 		var color=shade if not i else suit
 		if role=="science":
 			color=DARK if not i else "464953"
@@ -89,6 +105,8 @@ func body(role,v,n):
 		b(6+lean,13+bob,5,2,"cbc4a8" if role=="guard" else "949465")
 		b(6+lean,16+bob,3,3,INK)
 		var gy=9+bob if aim else 12+bob
+		if n==40:
+			gy-=1
 		b(12,gy,11,3,INK)
 		b(19,gy+1,7,1,INK)
 		b(14,gy-1,3,1,DARK)
@@ -127,16 +145,16 @@ func body(role,v,n):
 		var hand=13+lean if role=="science" else 10+lean
 		var height=15+bob
 		if walking:
-			hand+=int(ankle[1])
+			hand+=roundi(ankle[1]*0.7)
 			height-=int(abs(ankle[1])/2.0)
 		if working:
-			hand=19+(n%2)*2
-			height=12 if n==10 else 14 if n==11 else 10+n%2*4
+			hand=[16,18,20,21,21,19,18,16][beat]
+			height=[15,13,12,13,14,14,13,15][beat] if n<32 else [15,14,12,10,9,10,12,14][beat]
 			if role=="science":
 				b(17,14,7,2,DARK)
-				if n>=12:
-					b(hand,6,2,7,"b9d1c5")
-					b(hand,10,2,3,"a9532d")
+				if n>=32:
+					b(hand,height-5,2,7,"b9d1c5")
+					b(hand,height-1,2,3,"a9532d")
 			if role=="tech":
 				l(hand,height,hand+3,height-5,EDGE)
 				b(hand+2,height-6,4,2,EDGE)
@@ -146,16 +164,19 @@ func body(role,v,n):
 		b(hand+1,height,2,2,skin)
 		if role=="tech":
 			case_at(5,16,8,5,"994735")
-	if n==1 and not armed:
+	if n==5 and not armed:
 		p(x+2,y+3,skin)
 	return img
 
 func bake():
-	var result=Image.create_empty(26*16,26*18,false,Image.FORMAT_RGBA8)
+	var result=Image.create_empty(26*74,26*18,false,Image.FORMAT_RGBA8)
 	var i=0
 	for role in UNIFORM:
 		for v in 3:
-			for n in 16:
-				result.blit_rect(body(role,v,n),Rect2i(0,0,26,26),Vector2i(n*26,i*26))
+			var column=0
+			for n in 42:
+				for sub in (3 if n>=8 and n<24 else 1):
+					result.blit_rect(body(role,v,n,sub),Rect2i(0,0,26,26),Vector2i(column*26,i*26))
+					column+=1
 			i+=1
 	assert(result.save_png("res://assets/people.png")==OK)

@@ -41,7 +41,7 @@ func run():
 	m.advance(8)
 	m.s.speed = 0
 	game.view.zoom = 1.24
-	game.view.focus_at(Vector2i(2,0))
+	game.view.focus_at(Vector2i(2,0),true)
 	game.toast.text = ""
 	game.toast.visible = false
 	game.refresh()
@@ -67,6 +67,7 @@ func run():
 	await capture("incident")
 	game.go_to_event()
 	assert(game.view.center.x<0)
+	game.view.clamp_camera()
 	await capture("approach")
 	print("PASS screen ",game.size)
 	game.queue_free()

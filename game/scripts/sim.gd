@@ -1,6 +1,8 @@
 extends "res://scripts/economy.gd"
 
 signal notice(text)
+signal restored
+signal stepped
 signal repaired(cell: Vector2i)
 const Inc = preload("res://scripts/incidents.gd")
 const Response = preload("res://scripts/response.gd")
@@ -43,6 +45,7 @@ func restore(state):
 		expense = rate[1]
 		research = rate[2]
 		wages = rate[3]
+	restored.emit()
 
 func day() -> int:
 	return 1 + floori(s.time / DAY)
@@ -74,3 +77,4 @@ func tick():
 	s.stats.peak = maxf(s.stats.peak,s.cash)
 	Session.tick(self)
 	s.seed_state = rng.state
+	stepped.emit()

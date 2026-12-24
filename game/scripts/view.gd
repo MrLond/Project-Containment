@@ -2,6 +2,8 @@ extends "res://scripts/surface.gd"
 
 signal tapped(cell: Vector2i)
 var center := Vector2(0,-18)
+var eye := center
+var travelling := false
 var touches := {}
 var origin := Vector2.ZERO
 var moved := false
@@ -10,21 +12,39 @@ var ghost = ""
 var preview = null
 var valid := false
 
-func focus_at(cell: Vector2i):
+func focus_at(cell: Vector2i, instant=false):
 	center = Vector2(cell)*TILE
-	clamp_camera()
+	clamp_camera(instant)
 
-func clamp_camera():
+func camera_frame(delta: float):
+	if not travelling:
+		return
+	# Interpolate the projected origin to keep a pinched or wheeled point fixed.
+	var gain=1.0-exp(-delta*(46.0 if touches else 16.0))
+	var origin=(eye*lens).lerp(center*zoom,gain)
+	lens=lerpf(lens,zoom,gain)
+	eye=origin/lens
+	if eye.distance_to(center)*zoom<0.05 and absf(zoom-lens)*size.x<0.05:
+		eye=center
+		lens=zoom
+		travelling=false
+	queue_redraw()
+
+func clamp_camera(instant=true):
 	var half = size*0.5/zoom
 	var side = maxf(0,(sim.LIMIT.x+1.5)*TILE.x-half.x)
 	var lo = sim.top_floor*TILE.y-184
 	var hi = (sim.bottom_floor+1.5)*TILE.y
 	center.x = clampf(center.x,-side,side)
 	center.y = clampf(center.y,lo+half.y,hi-half.y) if hi-lo>2*half.y else (hi+lo)/2
+	travelling=not instant
+	if instant:
+		eye=center
+		lens=zoom
 	queue_redraw()
 
 func to_world(point: Vector2) -> Vector2:
-	return (point-size*0.5)/zoom+center
+	return (point-size*0.5)/lens+eye
 
 func focus_approach():
 	var span = 380.0
@@ -32,17 +52,21 @@ func focus_approach():
 		span = maxf(span,enemy.get("approach",0)*28.0)
 	zoom = minf(2.2,(size.x-60)/(span+120))
 	center = Vector2(-span*0.5,sim.top_floor*TILE.y-37)
-	clamp_camera()
+	clamp_camera(false)
 
 func scale_at(point: Vector2, factor: float):
-	var before := to_world(point)
+	var before := (point-size*0.5)/zoom+center
 	zoom = clampf(zoom*factor, minf(size.x/2800,(size.y-150)/1180), 7.0)
-	center += before-to_world(point)
-	clamp_camera()
+	center=before-(point-size*0.5)/zoom
+	clamp_camera(false)
 
 func finger(id: int, point: Vector2, down: bool):
 	if down:
 		if touches.is_empty():
+			if travelling:
+				center=eye
+				zoom=lens
+				travelling=false
 			origin = point
 			moved = false
 		else:
@@ -64,7 +88,7 @@ func drag(id: int, point: Vector2):
 	elif touches.size() == 1 and (moved or point.distance_to(origin) >= 9):
 		moved = true
 		center -= (point-last)/zoom
-		clamp_camera()
+		clamp_camera(false)
 
 func _gui_input(event):
 	if event is InputEventScreenTouch:
@@ -109,13 +133,13 @@ func plaque(base,r,id):
 	var title = "SCP-"+id if id else sim.C.ROOMS[r.kind][0].to_upper()
 	var location=base+Vector2(0,75)
 	var ink=art.accent(sim.sector(r.kind))
-	if zoom>=1.55:
-		var tag=("%03d   "%r.id if zoom>=2.6 else "")+title
-		var sz=7 if zoom>=2.9 else 8
+	if lens>=1.55:
+		var tag=("%03d   "%r.id if lens>=2.6 else "")+title
+		var sz=7 if lens>=2.9 else 8
 		var w=ThemeDB.fallback_font.get_string_size(tag,HORIZONTAL_ALIGNMENT_LEFT,-1,sz).x
 		draw_rect(Rect2(location+Vector2(66-w/2,-7),Vector2(w+8,9)),Color("161919"))
 		draw_string(ThemeDB.fallback_font,location,tag,HORIZONTAL_ALIGNMENT_CENTER,140,sz,ink)
-	elif id and zoom>=0.95:
+	elif id and lens>=0.95:
 		draw_rect(Rect2(location+Vector2(44,-8),Vector2(52,10)),Color("161919"))
 		draw_string(ThemeDB.fallback_font,location,title,HORIZONTAL_ALIGNMENT_CENTER,140,9,ink)
 	if r.level>1:
@@ -125,24 +149,17 @@ func plaque(base,r,id):
 func _draw():
 	if not sim:
 		return
-	draw_set_transform((size*0.5-center*zoom).round(),0,Vector2.ONE*zoom/PX)
+	draw_set_transform(size*0.5-eye*lens,0,Vector2.ONE*lens/PX)
 	var a=Vector2i((to_world(Vector2.ZERO)/TILE).round()).max(Vector2i(-sim.LIMIT.x,sim.top_floor))
 	var b=Vector2i((to_world(size)/TILE).round()).min(Vector2i(sim.LIMIT.x,sim.bottom_floor))
 	landscape()
 	effects=0
-	occupied.clear()
-	moving.clear()
 	busy.clear()
 	var s=sim.s
 	for unit in s.people:
 		if unit.hp>0:
 			if unit.working:
 				busy[unit.pos]=true
-			if unit.pos.y!=unit.next.y:
-				lifted(unit)
-	for unit in s.raiders:
-		if unit.pos.y!=unit.next.y:
-			lifted(unit)
 	var zones={}
 	var hazards={}
 	for e in s.events.values():
@@ -169,7 +186,7 @@ func _draw():
 					sealed(p,base)
 				if r.kind=="lift":
 					lifts.append(p)
-				if alarm and int(s.time*4)%2==0:
+				if alarm and int(motion.clock*4)%2==0:
 					for dx in [6,128]:
 						draw_rect(Rect2(base+Vector2(dx,13),Vector2(6,3)),Color("ffb378"))
 						draw_rect(Rect2(base+Vector2(dx-5,10),Vector2(16,10)),Color("ff60242d"))
@@ -195,8 +212,7 @@ func _draw():
 			continue
 		var pos=Vector2(e.pos)*UNIT+Vector2(0,12)
 		if e.id=="018":
-			var duration=maxf(0.35,1.1-e.age*0.02)
-			pos=Vector2(e.prev if e.prev!=sim.NONE else e.pos).lerp(Vector2(e.pos),clampf(1-e.delay/duration,0,1))*UNIT+Vector2(0,20-absf(sin(e.age*8))*31)
+			pos=motion.ball(sim,e)
 			item(e.id,pos)
 		elif e.id=="500":
 			item(e.id,pos+Vector2(22,14))
@@ -210,7 +226,7 @@ func _draw():
 		if unit.hp>0 and visible_at(unit.pos,a,b):
 			actor(unit)
 	for p in jobs.keys():
-		if s.time>=jobs[p] or p not in s.rooms:
+		if motion.clock>=jobs[p] or p not in s.rooms:
 			jobs.erase(p)
 		elif visible_at(p,a,b):
-			sprite("tech",0,10+int(s.time*5)%2,Vector2(p)*UNIT+Vector2(28,26))
+			sprite("tech",0,56+int(motion.clock*7)%8,Vector2(p)*UNIT+Vector2(28,26))

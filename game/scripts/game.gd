@@ -123,12 +123,14 @@ func refresh():
 func _process(delta):
 	if frozen or not is_instance_valid(clock_label):
 		return
+	view.camera_frame(delta)
 	if page not in ["start","end","new"]:
 		sim.advance(minf(delta,0.5))
+		view.motion.sample(sim)
 		if sim.s.end:
 			open_menu("end")
 			save_game(false)
-		if sim.s.speed and (view.jobs or sim.s.people or sim.s.events or sim.s.raiders or sim.s.siren or sim.s.alert):
+		if sim.s.speed and (view.shutters or view.jobs or sim.s.people or sim.s.events or sim.s.raiders or sim.s.siren or sim.s.alert):
 			view.queue_redraw()
 		autosave += delta
 		if autosave > 30:
