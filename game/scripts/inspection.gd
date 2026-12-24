@@ -20,7 +20,12 @@ static func agent(m,id):
 		if a.role in ["guard","mtf"] and (m.s.events or m.s.raiders):
 			job="Реагирование"
 		var target=m.s.rooms.get(a.goal,{}).get("id",0)
-		return "%s  /  №%03d\n%s   %d / %d\n\n%s  •  %s\nЦель  №%03d\n%s"%[m.C.STAFF[a.role][0],id,O.HEALTH[m.ops.health(m,a)],ceili(a.hp),m.ops.maximum(m,a),j.get("label",job),j.get("status","В пути" if a.progress else "На месте"),target,j.get("reason","")]
+		var status=j.get("status","В пути" if a.progress else "На месте")
+		if a.has("ride"):
+			status="В кабине"
+		elif a.has("waiting"):
+			status="Ждёт лифт"
+		return "%s  /  №%03d\n%s   %d / %d\n\n%s  •  %s\nЦель  №%03d\n%s"%[m.C.STAFF[a.role][0],id,O.HEALTH[m.ops.health(m,a)],ceili(a.hp),m.ops.maximum(m,a),j.get("label",job),status,target,j.get("reason","")]
 	return "Сотрудник выбыл"
 
 static func room(m,p):
@@ -46,6 +51,9 @@ static func room(m,p):
 	if m.ops.alarm(m,p):
 		problems.append("Тревога")
 	var text="%s   /   %s\nВнутри %d   •   мест %d\nНазначены  %s"%[O.DEPTS[m.ops.sector(m,p)],O.WEAR[r.wear],count,m.capacity(r),", ".join(staff) if staff else "—"]
+	if r.kind=="lift":
+		var car=m.s.lifts[m.lifts.shafts[p]]
+		text+="\n%s  •  в кабине %d  •  ждут %d"%[m.lifts.LABELS[car.phase],car.riders.size(),car.queue.size()]
 	if r.kind=="clinic":
 		var beds=m.ops.used.get(p,0)
 		var waiting=0
@@ -67,6 +75,9 @@ static func study(m):
 	var crew=[]
 	for uid in t.members:
 		crew.append("№"+str(uid))
+	if t.stage in [0,5]:
+		var subject=m.ops.people.get(t.subject)
+		crew.append("→ "+("блок D" if subject else "лаб.")+" №"+str(s.rooms[subject.home if subject else t.lab].id))
 	return "%s   /   %.1f с\n%s\nУчастники  %s\n%s"%[O.STAGES[t.stage],t.elapsed,protocol(m,t.id),", ".join(crew),t.reason]
 
 static func journal(m):

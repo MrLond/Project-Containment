@@ -124,13 +124,8 @@ static func plan(m,d):
 		if uid in d.jobs or d.health(m,a)<4 or not eligible(m,d,a.home):
 			close(m,d,false,"Прервано • участник недоступен")
 			return
-		var p=t.site
-		if t.stage==0 and t.subject and a.role in ["guard","d"]:
-			p=d.people[t.subject].home if t.subject in d.people else a.home
-		if t.stage>=5:
-			p=a.home
-			if t.stage==5 and t.subject and uid==t.guard and not t.wounded and t.subject in d.people:
-				p=d.people[t.subject].home
+		var muster=d.people[t.subject].home if t.subject in d.people else t.lab
+		var p=muster if t.stage in [0,5] else a.home if t.stage==6 else t.site
 		if not d.reachable(m,a.pos,p):
 			close(m,d,false,"Прервано • путь закрыт")
 			return
@@ -139,6 +134,16 @@ static func plan(m,d):
 		if t.subject and a.role=="guard" and t.stage in [0,1,5]:
 			label="Конвой D-%d"%t.subject
 		d.assign(a,"test",p,label,t.id)
+		if t.stage in [1,5]:
+			var j=d.jobs[uid]
+			j.convoy=true
+			# Scientists behind the subject, armed escort at the front.
+			var rank=t.members.find(uid)
+			if t.guard and uid==t.guard:
+				rank=t.members.size()-1
+			elif uid==t.subject:
+				rank=c[0]
+			j.slot=(2*rank-t.members.size()+1)*12
 	t.elapsed+=maxf(0,s.time-t.get("previous",s.time))
 	t.previous=s.time
 	t.reason="" if all_here else "Ожидается прибытие группы"

@@ -3,6 +3,7 @@ extends RefCounted
 const C = preload("res://data/config.gd")
 const LIMIT := Vector2i(16, 10)
 const NONE := Vector2i(99,99)
+var lifts=preload("res://scripts/lifts.gd").new()
 var s: Dictionary
 var links := {}
 var routes := {}
@@ -33,6 +34,7 @@ func rebuild():
 	links.clear()
 	routes.clear()
 	cells = s.rooms.keys()
+	lifts.rebuild(self)
 	chambers.clear()
 	controls = 0
 	top_floor = 0

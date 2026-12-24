@@ -55,6 +55,8 @@ static func tick(m):
 				m.account()
 			s.raiders.remove_at(i)
 			continue
+		if a.has("ride"):
+			continue
 		if a.get("approach",0.0)>0:
 			a.approach = snappedf(a.approach-m.STEP,m.STEP)
 			if a.approach>0:
@@ -68,7 +70,7 @@ static func tick(m):
 			continue
 		var enemy = null
 		for unit in s.people:
-			if unit.role in ["guard","mtf"] and unit.hp>0 and (unit.pos==a.pos or (unit.pos in m.links[a.pos] and unit.pos.y==a.pos.y and m.blocked(unit.pos)==m.blocked(a.pos))):
+			if not unit.has("ride") and unit.role in ["guard","mtf"] and unit.hp>0 and (unit.pos==a.pos or (unit.pos in m.links[a.pos] and unit.pos.y==a.pos.y and m.blocked(unit.pos)==m.blocked(a.pos))):
 				enemy = unit
 				break
 		if enemy:

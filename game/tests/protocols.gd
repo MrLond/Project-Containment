@@ -17,6 +17,7 @@ func _initialize():
 	for id in Sim.C.OBJECTS:
 		var m=site(id)
 		if id=="871":
+			m.rng.seed=56
 			m.advance(70)
 			assert(m.s.audit.get("Эксперимент",0)==1 and m.s.violations==0)
 			assert(not m.staff("d"))

@@ -98,7 +98,7 @@ static func respond(m,a):
 	var target
 	var nearest = INF
 	for enemy in s.raiders:
-		if not armed or enemy.hp<=0 or enemy.get("approach",0)>0:
+		if enemy.has("ride") or not armed or enemy.hp<=0 or enemy.get("approach",0)>0:
 			continue
 		var dist = a.pos.distance_to(enemy.pos)
 		if dist < nearest and reachable(m,a,enemy.pos):

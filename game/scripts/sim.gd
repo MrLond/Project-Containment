@@ -75,8 +75,11 @@ func tick():
 	ops.tick(self)
 	var assigned=s.tasks
 	for a in s.people:
+		if a.has("ride"):
+			continue
 		if (a.id not in assigned or not ops.execute(self,a)) and not Response.respond(self,a):
 			Work.duty(self,a)
+	lifts.tick(self)
 	s.cash += (income-expense)*STEP/DAY
 	s.stats.peak = maxf(s.stats.peak,s.cash)
 	Session.tick(self)

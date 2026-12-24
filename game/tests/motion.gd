@@ -159,7 +159,7 @@ func lift():
 	assert(not m.build(top+Vector2i.DOWN,"lift"))
 	a.goal=top+Vector2i.DOWN
 	var samples=0
-	for i in 240:
+	for i in 420:
 		advance(1.0/60)
 		var y=foot(a).y-26
 		if y>0 and y<77:

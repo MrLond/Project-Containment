@@ -12,6 +12,9 @@ static func travel(m, a, speed: float,safe=false):
 			a.goal = a.pos
 			a.wait = 1.0
 			return
+		if q.y!=a.pos.y:
+			m.lifts.call_car(m,a,q,safe)
+			return
 		a.next = q
 		if q.x != a.pos.x:
 			a.facing = signi(q.x-a.pos.x)

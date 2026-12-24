@@ -16,6 +16,9 @@ func check(p: Vector2i, kind: String) -> String:
 	var adj = neighbors(p,kind)
 	if not adj:
 		return "Нужен сосед сбоку или пара лифтов"
+	if kind=="lift" and p+Vector2i.UP in adj and p+Vector2i.DOWN in adj:
+		if lifts.busy(self,p+Vector2i.UP) or lifts.busy(self,p+Vector2i.DOWN):
+			return "Дождитесь остановки лифта"
 	var zone = 0
 	for q in adj:
 		var r = s.rooms[q]
@@ -62,6 +65,8 @@ func upgrade(p) -> String:
 
 func demolish(p) -> String:
 	var r = s.rooms[p]
+	if r.kind=="lift" and lifts.busy(self,p):
+		return "Дождитесь остановки лифта"
 	if r.kind == "entry" or r.scp or blocked(p) or s.raiders or s.events:
 		return "Снос запрещён для входа, объекта, блокады и ЧС"
 	if r.kind == "control" and controls <= 1 and (s.locked or s.local or s.alert or s.siren):
@@ -82,6 +87,9 @@ func demolish(p) -> String:
 		return "Начните с края зоны"
 	for a in s.people:
 		if a.pos == p or a.next == p or a.goal == p:
+			if a.has("ride"):
+				a.goal=a.home
+				continue
 			if a.pos == p:
 				a.pos = links[p][0]
 			a.next = a.pos

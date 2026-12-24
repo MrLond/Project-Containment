@@ -4,7 +4,7 @@
 
 ## Первый запуск
 
-- Windows x64. Откройте `../build/ProjectContainment-05.exe`. Ресурсы встроены.
+- Windows x64. Откройте `../build/ProjectContainment-06.exe`. Ресурсы встроены.
 - Android. Перенесите `../build/ProjectContainment.apk` на устройство ARM64 или эмулятор x86-64. Это локальная сборка на release-шаблоне с тестовым ключом. Для отладки есть `../build/Containment.apk`. Обе используют один идентификатор приложения и одни данные.
 - Из исходников. Откройте `project.godot` в Godot 4.8 и нажмите F6 для открытой сцены или F5 для всего проекта. Переносной редактор находится в `../.tools/engine/`. Файлы SDK и билды не входят в Git.
 
@@ -35,7 +35,7 @@ $engine = ".\.tools\engine\Godot_v4.8-stable_win64_console.exe"
 ```powershell
 & $engine --headless --path game --editor --import --quit
 & $engine --headless --path game --export-debug Android ../build/Containment.apk
-& $engine --headless --path game --export-release Windows ../build/ProjectContainment-05.exe
+& $engine --headless --path game --export-release Windows ../build/ProjectContainment-06.exe
 ```
 
 Для локального APK без режима разработчика используйте release-шаблон. Перед экспортом задайте переменные процесса `GODOT_ANDROID_KEYSTORE_RELEASE_PATH`, `GODOT_ANDROID_KEYSTORE_RELEASE_USER`, `GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD`. Для теста использован стандартный отладочный ключ Android из переносного редактора. Команда экспорта — `& $engine --headless --path game --export-release Android ../build/ProjectContainment.apk`. Не используйте этот ключ для публикации.

@@ -187,4 +187,14 @@ func cabin(p,origin):
 	if floori(y/UNIT.y+0.5)!=p.y:
 		return
 	var offset=Vector2(36,15+y-p.y*UNIT.y)
-	draw_texture_rect_region(art.details,Rect2(origin+offset,Vector2(68,49)),Rect2(0,0,68,49))
+	var base=origin+offset
+	draw_texture_rect_region(art.details,Rect2(base,Vector2(68,49)),Rect2(0,0,68,49))
+	var gap=roundi(29*lerpf(c.before,c.door,motion.alpha)) if c else 0
+	if gap>0:
+		draw_rect(Rect2(base+Vector2(5,9),Vector2(58,37)),Color("162129"))
+		draw_rect(Rect2(base+Vector2(5,10),Vector2(58,2)),Color("91f5cf"))
+		draw_rect(Rect2(base+Vector2(5,40),Vector2(58,2)),Color("506365"))
+		if gap<29:
+			var panel=Vector2(29-gap,37)
+			draw_texture_rect_region(art.details,Rect2(base+Vector2(5,9),panel),Rect2(Vector2(5+gap,9),panel))
+			draw_texture_rect_region(art.details,Rect2(base+Vector2(34+gap,9),panel),Rect2(Vector2(34,9),panel))

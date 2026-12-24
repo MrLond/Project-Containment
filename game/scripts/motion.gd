@@ -43,10 +43,8 @@ class Pose:
 class Car:
 	var start: float
 	var end: float
-	var target: float
-	var rider := -1
-	var chosen := -1
-	var active := false
+	var before := 0.0
+	var door := 0.0
 
 var poses := {}
 var seats := {}
@@ -75,27 +73,7 @@ func sample(m):
 	clock=maxf(0,m.s.time-m.STEP+m.carry)
 
 func shaft(m,p: Vector2i) -> Vector2i:
-	while p+Vector2i.UP in m.s.rooms and m.s.rooms[p+Vector2i.UP].kind=="lift":
-		p+=Vector2i.UP
-	return p
-
-func car(key: Vector2i) -> Car:
-	if not cabins.has(key):
-		var c=Car.new()
-		c.start=key.y*UNIT.y
-		c.end=c.start
-		c.target=c.end
-		cabins[key]=c
-	return cabins[key]
-
-func ride(m,a,pose: Pose):
-	var key=shaft(m,a.pos)
-	var c=car(key)
-	# A shaft may be shared. Keep the current rider until their trip ends.
-	if c.chosen<0 or c.rider==a.id:
-		c.chosen=a.id
-		c.target=pose.end.y-FEET.y
-		c.active=true
+	return m.lifts.shafts[p]
 
 func assign(p: Vector2i, preferred: int) -> int:
 	var mask=seats.get(p,0)
@@ -115,7 +93,7 @@ func assign(p: Vector2i, preferred: int) -> int:
 
 func offset(m,a,pose: Pose,p: Vector2i) -> int:
 	if m.s.rooms[p].kind=="lift":
-		return 0
+		return 42 if a.id%2 else -42
 	var normal=(a.id*17)%45-22
 	if a.role in ["guard","d"] and m.s.tasks.get(a.id,{}).get("type","") in ["escort","test"]:
 		normal=-14 if a.role=="guard" else 14
@@ -148,6 +126,8 @@ func track(m,a,initial=false) -> Pose:
 		if pose.cell!=a.pos:
 			pose.departure=pose.arrival if a.pos==pose.next else offset(m,a,pose,a.pos)
 			pose.cell=a.pos
+		if not a.has("ride") and a.pos.y==a.next.y and a.next!=a.pos and m.s.rooms[a.pos].kind=="lift":
+			pose.departure=0
 		if a.next!=pose.next:
 			if a.next!=a.pos:
 				pose.arrival=offset(m,a,pose,a.next)
@@ -160,7 +140,19 @@ func track(m,a,initial=false) -> Pose:
 			else:
 				pose.arrival=assign(a.next,pose.arrival)
 		goal=Vector2(a.pos).lerp(Vector2(a.next),a.progress)*UNIT+FEET
-		goal.x+=lerpf(pose.departure,pose.arrival,a.progress)
+		var shift=lerpf(pose.departure,pose.arrival,a.progress)
+		var j=m.s.tasks.get(a.id,{})
+		if a.has("ride"):
+			var car=m.s.lifts[shaft(m,a.pos)]
+			shift=(2*a.ride-car.riders.size()+1)*minf(10,26.0/maxi(1,car.riders.size()-1))
+		elif a.has("waiting"):
+			var rank=a.waiting
+			shift=(40+18*(int(rank/2.0)%2))*(1 if rank%2 else -1)
+		elif j.has("slot"):
+			shift=j.slot*a.facing
+		elif a.pos==a.next and m.s.rooms[a.pos].kind=="lift":
+			shift=42 if a.id%2 else -42
+		goal.x+=shift
 	pose.start=goal if initial else pose.end
 	pose.phase=fposmod(pose.phase+pose.cycles,1.0)
 	# Smooth a cancelled edge, entry via the checkpoint and changes of station.
@@ -197,17 +189,6 @@ func track(m,a,initial=false) -> Pose:
 		if initial and mode==0:
 			pose.since-=a.id%7*0.27
 		pose.mode=mode
-	if not street and m.s.rooms[a.pos].kind=="lift":
-		if vertical or a.pos.y!=a.next.y:
-			ride(m,a,pose)
-		elif a.next==a.pos:
-			var c=car(shaft(m,a.pos))
-			if not c.active:
-				c.target=a.pos.y*UNIT.y
-	elif not street and a.next!=a.pos and m.s.rooms[a.next].kind=="lift":
-		var c=car(shaft(m,a.next))
-		if not c.active:
-			c.target=a.next.y*UNIT.y
 	return pose
 
 func get_pose(m,a) -> Pose:
@@ -241,17 +222,18 @@ func snapshot(m,initial=false):
 	tick_id+=1
 	seats.clear()
 	for key in cabins.keys():
-		if key not in m.s.rooms or m.s.rooms[key].kind!="lift" or shaft(m,key)!=key:
+		if key not in m.s.lifts:
 			cabins.erase(key)
-			continue
+	for key in m.s.lifts:
+		var state=m.s.lifts[key]
+		var fresh=not cabins.has(key)
+		if fresh:
+			cabins[key]=Car.new()
 		var c=cabins[key]
-		c.active=false
-		c.chosen=-1
-		c.start=c.end
-		var last=key
-		while last+Vector2i.DOWN in m.s.rooms and m.s.rooms[last+Vector2i.DOWN].kind=="lift":
-			last+=Vector2i.DOWN
-		c.target=clampf(c.target,key.y*UNIT.y,last.y*UNIT.y)
+		c.start=state.y*UNIT.y if fresh else c.end
+		c.end=state.y*UNIT.y
+		c.before=state.door if fresh else c.door
+		c.door=state.door
 	var working="914" in m.s.events
 	var live=0
 	for a in m.s.people:
@@ -267,11 +249,6 @@ func snapshot(m,initial=false):
 		for id in poses.keys():
 			if poses[id].seen!=tick_id:
 				poses.erase(id)
-	for c in cabins.values():
-		c.rider=c.chosen
-		c.end=c.target if initial else move_toward(c.start,c.target,32.0 if c.active else 15.0)
-		if initial:
-			c.start=c.end
 	rotor=fposmod(rotor+rotation,8.0)
 	rotation=move_toward(rotation,2.0 if working else 0.0,0.5)
 	if "018" in m.s.events:

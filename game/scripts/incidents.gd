@@ -81,14 +81,14 @@ static func bounce(m,e):
 		e.pos = options[m.rng.randi_range(0,options.size()-1)]
 	e.delay = maxf(0.35,1.1-e.age*0.02)
 	for a in m.s.people:
-		if a.pos == e.pos and a.hp>0:
+		if not a.has("ride") and a.pos == e.pos and a.hp>0:
 			m.ops.Services.harm(m,a,17,"Нарушение содержания")
 	if m.s.rooms[e.pos].kind not in ["entry","control"] and m.rng.randf()<0.2:
 		m.ops.Services.damage(m,e.pos,2)
 
 static func lure(m,e):
 	for a in m.s.people:
-		if a.role in ["science","d"] and not m.s.alert and m.s.rooms[a.pos].kind!="shelter" and m.step(a.pos,e.pos)!=m.NONE:
+		if not a.has("ride") and a.role in ["science","d"] and not m.s.alert and m.s.rooms[a.pos].kind!="shelter" and m.step(a.pos,e.pos)!=m.NONE:
 			a.goal = e.pos
 			a.wait = 1.2
 			a.working = false

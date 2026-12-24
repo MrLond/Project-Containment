@@ -49,7 +49,7 @@ func reachable(m,p,q):
 	return q in m.links and q not in unsafe and m.step(p,q,false,true)!=m.NONE
 
 func arrived(a,p):
-	return a.pos==p and a.next==p
+	return a.pos==p and a.next==p and not a.has("ride")
 
 func reserve(key,capacity=1):
 	if used.get(key,0)>=capacity:
@@ -109,7 +109,7 @@ func tick(m):
 		for p in e.spread:
 			risk[p]=true
 	for a in m.s.raiders:
-		if a.get("approach",0)<=0:
+		if a.get("approach",0)<=0 and not a.has("ride"):
 			risk[a.pos]=true
 	if risk!=unsafe:
 		unsafe=risk
@@ -171,7 +171,7 @@ func execute(m,a):
 		return true
 	j.status="В пути"
 	var speed=m.C.STAFF[a.role][5]
-	if j.type=="test" and a.role in ["guard","d"]:
+	if j.get("convoy",false):
 		speed=O.CONVOY_SPEED
 	if j.type in ["care","patient","rescue","evac","escort"]:
 		speed=O.CONVOY_SPEED

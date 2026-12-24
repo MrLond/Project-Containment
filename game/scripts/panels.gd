@@ -222,7 +222,7 @@ func content(key):
 				note(report)
 		"start","system":
 			if key == "start":
-				note("PROJECT CONTAINMENT   /   05",GOLD)
+				note("PROJECT CONTAINMENT   /   06",GOLD)
 				action("Продолжить",start.bind(false))
 			else:
 				action("Сохранить",func(): call("save_game"))

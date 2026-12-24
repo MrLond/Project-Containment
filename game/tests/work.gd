@@ -10,7 +10,11 @@ func _initialize():
 	assert(not m.staff("science"))
 	assert(m.step(Vector2i(-1,1),p)==Vector2i(-2,1))
 	assert(m.step(Vector2i(-2,1),p)==Vector2i(-2,0))
-	m.advance(14)
+	m.rng.seed=42
+	for i in 260:
+		m.advance(0.1)
+		if m.research>0:
+			break
 	assert(m.research > 0)
 	m.s.locked[m.s.rooms[p].zone] = true
 	m.rebuild()

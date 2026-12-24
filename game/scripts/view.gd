@@ -242,8 +242,8 @@ func _draw():
 		draw_rect(Rect2(bar,Vector2(44,3)),Color("3b2020"))
 		draw_rect(Rect2(bar,Vector2(44*clampf(e.amount/sim.C.OBJECTS[e.id][7],0,1),3)),Color("ed6849"))
 	for enemy in s.raiders:
-		if enemy.get("approach",0)<=0 and visible_at(enemy.pos,a,b):
+		if enemy.get("approach",0)<=0 and (enemy.has("ride") or visible_at(enemy.pos,a,b)):
 			actor(enemy)
 	for unit in s.people:
-		if unit.hp>0 and visible_at(unit.pos,a,b):
+		if unit.hp>0 and (unit.has("ride") or visible_at(unit.pos,a,b)):
 			actor(unit)
