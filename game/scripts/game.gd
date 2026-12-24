@@ -68,6 +68,8 @@ func _process(delta):
 		return
 	if page not in ["start","end","new"]:
 		sim.advance(minf(delta,0.5))
+		if sim.s.speed and (sim.s.people or sim.s.events or sim.s.raiders):
+			view.queue_redraw()
 		autosave += delta
 		if autosave > 30:
 			save_game(false)

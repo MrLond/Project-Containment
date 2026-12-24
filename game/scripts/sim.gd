@@ -1,5 +1,6 @@
 extends "res://scripts/economy.gd"
 
+const Work = preload("res://scripts/work.gd")
 const STEP := 0.1
 const DAY := 60.0
 var carry := 0.0
@@ -44,6 +45,8 @@ func tick():
 	s.time = snappedf(s.time+STEP, STEP)
 	if roundi(s.time*10)%10 == 0:
 		account()
+	for a in s.people:
+		Work.duty(self,a)
 	s.cash += (income-expense)*STEP/DAY
 	s.stats.peak = maxf(s.stats.peak,s.cash)
 	s.seed_state = rng.state

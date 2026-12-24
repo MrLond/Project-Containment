@@ -2,6 +2,8 @@ extends Control
 
 signal tapped(cell: Vector2i)
 const TILE := Vector2(80, 44)
+var art = preload("res://scripts/art.gd").new()
+var debug_routes = false
 var sim
 var center := Vector2.ZERO
 var zoom := 2.45
@@ -85,7 +87,49 @@ func _draw():
 			draw_rect(box.grow(-0.5),Color("101c28") if (x+y)%2 else Color("101a26"))
 			draw_rect(Rect2(box.position-Vector2.ONE,Vector2(2,2)),Color("354756"))
 			if p in sim.s.rooms:
-				draw_rect(box.grow(-2),Color("37505d"))
-				draw_string(ThemeDB.fallback_font,box.position+Vector2(4,25),sim.s.rooms[p].kind,0,72,10)
+				var r = sim.s.rooms[p]
+				draw_texture_rect(art.tiles[r.kind],box,false)
+				if r.scp and r.scp not in sim.s.events and r.scp not in sim.s.stolen:
+					item(r.scp,box.position+Vector2(40,33))
+				for i in r.level:
+					draw_rect(Rect2(box.position+Vector2(67-i*4,40),Vector2(3,1)),Color("cbe9ff"))
 			if preview == p:
 				draw_rect(box.grow(-1),Color("46ecc5") if valid else Color("ff6255"),false,2)
+	for actor in sim.s.people:
+		if actor.hp > 0 and contains(actor.pos,a,b):
+			person(actor)
+
+func contains(p,a,b):
+	return p.x >= a.x-1 and p.y >= a.y-1 and p.x <= b.x+1 and p.y <= b.y+1
+
+func item(id, foot):
+	var texture = art.sprites[id]
+	var extent = {"500":Vector2(8,8),"914":Vector2(21,18),"018":Vector2(7,7),"012":Vector2(8,11),"871":Vector2(11,10)}[id]
+	draw_texture_rect(texture,Rect2(foot-Vector2(extent.x*0.5,extent.y),extent),false)
+
+func person(actor):
+	var start = Vector2(actor.pos)*TILE
+	var point = start.lerp(Vector2(actor.next)*TILE,actor.progress)+Vector2((actor.id*17)%47-23,15)
+	var frame = 0
+	if actor.progress > 0:
+		frame = 1+int(sim.s.time*6)%2
+	elif actor.working and int(sim.s.time*3)%2:
+		frame = 3
+	var rect = Rect2(point.round()-Vector2(7,16),Vector2(14,16))
+	if actor.facing < 0:
+		rect.size.x = -14
+	draw_texture_rect(art.sprites[actor.role][frame],rect,false)
+	if actor.working:
+		draw_rect(Rect2(point-Vector2(2,19),Vector2(4,1)),Color("77ffde"))
+	if actor.shot > 0:
+		draw_rect(Rect2(point+Vector2(7*actor.facing-2,-9),Vector2(5,2)),Color("ffe881"))
+	if debug_routes:
+		var p = actor.pos
+		for i in 32:
+			if p == actor.goal:
+				break
+			var q = sim.step(p,actor.goal,actor.role=="mtf")
+			if q == sim.NONE:
+				break
+			draw_line(Vector2(p)*TILE,Vector2(q)*TILE,Color("76ffca"),0.5)
+			p = q
