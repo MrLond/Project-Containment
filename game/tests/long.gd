@@ -45,6 +45,6 @@ func _initialize():
 		assert(m.s.cash>0 and not m.s.end)
 		for actor in m.s.people+m.s.raiders:
 			assert(actor.pos in m.s.rooms and actor.next in m.s.rooms)
-		assert(m.s.log.size()<=12)
+		assert(m.s.log.size()<=m.ops.O.LOG_SIZE)
 	print("PASS long day=",m.day()," peak=",roundi(m.s.stats.peak)," stats=",m.s.stats)
 	quit()

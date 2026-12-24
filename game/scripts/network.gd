@@ -6,6 +6,7 @@ const NONE := Vector2i(99,99)
 var s: Dictionary
 var links := {}
 var routes := {}
+var danger := {}
 var cells := []
 var chambers := []
 var top_floor := 0
@@ -26,7 +27,7 @@ func neighbors(p, kind, skip = NONE) -> Array:
 	return result
 
 func blocked(p) -> bool:
-	return p in s.rooms and s.locked.has(s.rooms[p].zone)
+	return p in s.rooms and (s.locked.has(s.rooms[p].zone) or s.rooms[p].get("isolated",false))
 
 func rebuild():
 	links.clear()
@@ -48,10 +49,10 @@ func rebuild():
 			controls += 1
 
 # One reverse BFS per destination and clearance. All actors reuse it.
-func step(src, goal, special = false):
+func step(src, goal, special = false, safe=false):
 	if goal not in links or src not in links:
 		return NONE
-	var key = Vector3i(goal.x,goal.y,int(special))
+	var key = Vector3i(goal.x,goal.y,int(special)+2*int(safe))
 	if not routes.has(key):
 		var tree = {goal:goal}
 		var queue = [goal]
@@ -60,9 +61,9 @@ func step(src, goal, special = false):
 			var p = queue[i]
 			i += 1
 			for q in links[p]:
-				if tree.has(q):
+				if tree.has(q) or (safe and p in danger):
 					continue
-				if not special and s.rooms[q].zone != s.rooms[p].zone and (blocked(q) or blocked(p)):
+				if not special and blocked(q)!=blocked(p):
 					continue
 				tree[q] = p
 				queue.append(q)

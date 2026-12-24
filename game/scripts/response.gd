@@ -6,8 +6,21 @@ static func command(m,key,zone=0):
 	var s = m.s
 	if not m.controls:
 		return "Нет центра управления"
+	m.ops.dirty=true
 	match key:
+		"local":
+			if zone in s.local:
+				s.local.erase(zone)
+			else:
+				s.local[zone]=true
+			m.ops.log_event(m,("Локальная тревога • " if zone in s.local else "Отбой • ")+m.ops.O.DEPTS[zone])
 		"lock":
+			if zone not in s.locked:
+				for p in m.cells:
+					if s.rooms[p].zone==zone:
+						for q in m.links[p]:
+							if s.rooms[q].kind=="gate" and s.rooms[q].broken:
+								return "Отказ шлюза"
 			if s.locked.has(zone):
 				s.locked.erase(zone)
 			else:
@@ -16,6 +29,8 @@ static func command(m,key,zone=0):
 			m.account()
 		"alert","siren":
 			s[key] = not s[key]
+			if key=="alert":
+				m.ops.log_event(m,"Общая тревога" if s.alert else "Отбой общей тревоги")
 		"call":
 			if s.eta > 0 or s.stay > 0:
 				return "Отряд уже направлен"
@@ -54,13 +69,16 @@ static func damage(m,a):
 	if a.hp > 0:
 		return false
 	if not a.get("dead",false):
+		m.ops.Security.loss(m,a,a.get("cause","Прочее"))
 		a.dead = true
+		m.ops.dirty=true
 		a.working = false
 		a.wait = 8.0
 		m.s.stats.deaths += 1
 	a.wait -= m.STEP
-	if not a.temp and a.wait <= 0 and m.s.cash >= m.C.STAFF[a.role][3]:
+	if a.role!="d" and not a.temp and a.wait <= 0 and m.s.cash >= m.C.STAFF[a.role][3]:
 		m.s.cash -= m.C.STAFF[a.role][3]
+		a.erase("cause")
 		a.merge(m.agent(a.role,a.home),true)
 		a.dead = false
 	return true
@@ -130,13 +148,4 @@ static func upkeep(m):
 		for a in s.people:
 			if a.hp>0 and a.hp<m.C.STAFF[a.role][4]:
 				a.hp = minf(a.hp+4,m.C.STAFF[a.role][4])
-				break
-	for p in m.cells:
-		var r = s.rooms[p]
-		if r.broken and r.scp not in s.events and not m.blocked(p):
-			var cost = m.C.ROOMS[r.kind][1]*m.C.REPAIR
-			if s.cash>=cost:
-				s.cash -= cost
-				r.broken = false
-				m.repaired.emit(p)
 				break

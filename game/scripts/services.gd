@@ -1,0 +1,127 @@
+extends RefCounted
+const O=preload("res://data/operations.gd")
+
+static func damage(m,p,amount=1):
+	var r=m.s.rooms[p]
+	var before=r.wear
+	r.wear=mini(3,r.wear+amount)
+	r.broken=r.wear>=2
+	if before<2 and r.broken:
+		m.ops.log_event(m,"Отказ • №%d "%r.id+m.C.ROOMS[r.kind][0])
+		if r.kind=="gate":
+			for q in m.links[p]:
+				m.s.locked.erase(m.s.rooms[q].zone)
+		if r.kind=="shelter":
+			r.isolated=false
+		m.rebuild()
+		m.account()
+	m.ops.dirty=true
+
+static func harm(m,a,value,cause):
+	if a.hp<=0:
+		return
+	var h=m.ops.health(m,a)
+	a.hp-=value
+	a.cause=cause
+	if m.ops.health(m,a)!=h:
+		m.ops.dirty=true
+		if a.hp>0:
+			m.ops.log_event(m,"Ранение №%d • "%a.id+O.HEALTH[m.ops.health(m,a)])
+
+static func patients(m,d):
+	var injured=d.injured
+	injured.sort_custom(func(a,b): return a.hp/d.maximum(m,a)<b.hp/d.maximum(m,b))
+	for a in injured:
+		if a.id in d.jobs:
+			continue
+		if m.s.alert and a.role not in ["guard","mtf"]:
+			continue
+		var h=d.health(m,a)
+		var bed=m.NONE
+		var dist=INF
+		for p in d.facilities.get("clinic",[]):
+			if d.used.get(p,0)>=m.capacity(m.s.rooms[p]) or d.alarm(m,p):
+				continue
+			if p.distance_squared_to(a.pos)<dist and d.reachable(m,a.pos,p):
+				bed=p
+				dist=p.distance_squared_to(a.pos)
+		if bed==m.NONE:
+			if h<=2 or a.role not in ["guard","mtf"]:
+				d.assign(a,"wait",a.pos,"Ждёт помощи",0,"Нет доступной койки")
+			continue
+		d.reserve(bed,m.capacity(m.s.rooms[bed]))
+		var doctor=d.pick(m,"doctor",a.pos if h<=2 else bed)
+		var moving=h<=2 and not d.arrived(a,bed)
+		var ready=doctor!=null and d.arrived(doctor,a.pos)
+		if moving and ready:
+			a.carrier=doctor.id
+		if moving and doctor!=null and a.get("carrier",-1)==doctor.id and doctor.pos==a.pos:
+			ready=true
+		d.assign(a,"patient",bed if not moving or ready else a.pos,"В медпункт" if not moving or ready else "Ожидает врача",doctor.id if doctor else 0,"Очередь к врачу" if not doctor else "")
+		if doctor:
+			d.assign(doctor,"care",a.pos if moving and not ready else bed,"Эвакуация раненого" if moving else "Лечение",a.id)
+
+static func wear(m):
+	# Only one overdue unit per inspection. A serviced unit starts a new cycle.
+	var oldest=m.NONE
+	var age=O.SERVICE*2.0
+	for p in m.cells:
+		var r=m.s.rooms[p]
+		if r.kind in ["entry","hall","lift"] or r.broken:
+			continue
+		if m.s.time-r.service>age:
+			age=m.s.time-r.service
+			oldest=p
+	if oldest!=m.NONE:
+		damage(m,oldest)
+		m.s.rooms[oldest].service=m.s.time
+
+static func repairs(m,d):
+	if not d.free.has("engineer"):
+		return
+	var todo=[[],[],[],[]]
+	for p in m.cells:
+		var r=m.s.rooms[p]
+		if p in d.unsafe or m.blocked(p) or d.used.has("study"+str(p)):
+			continue
+		if r.wear or r.broken:
+			todo[0 if r.scp else 1 if r.kind in ["gate","post","control","shelter"] else 2].append(p)
+		elif m.s.time-r.service>=O.SERVICE and (not m.s.study or p not in [m.s.study.gear,m.s.study.site,m.s.study.lab]):
+			todo[3].append(p)
+	for i in todo.size():
+		for p in todo[i]:
+			var a=d.pick(m,"engineer",p)
+			if a and not m.s.alert and (not m.s.rooms[a.home].broken or p==a.home):
+				d.assign(a,"repair",p,"Ремонт" if i<3 else "Обслуживание",m.s.rooms[p].id)
+
+static func perform(m,d,a,j):
+	if j.type=="care" and d.people.has(j.target):
+		var b=d.people[j.target]
+		if b.hp>0 and d.arrived(b,a.pos) and m.s.rooms[a.pos].kind=="clinic" and not m.s.rooms[a.pos].broken:
+			a.working=true
+			b.hp=minf(d.maximum(m,b),b.hp+O.HEAL*m.STEP)
+			if d.health(m,b)==4:
+				b.erase("carrier")
+				d.dirty=true
+				d.log_event(m,"Выписан №%d"%b.id)
+	elif j.type=="repair":
+		var r=m.s.rooms[a.pos]
+		if r.id!=j.target or m.blocked(a.pos):
+			return
+		var price=m.C.ROOMS[r.kind][1]*m.C.REPAIR*maxi(1,r.wear-1) if r.wear or r.broken else 0
+		if price>m.s.cash and price>0:
+			j.reason="Не хватает средств"
+			return
+		a.working=true
+		r.effort=r.get("effort",0.0)+m.STEP
+		if r.effort>=O.REPAIR_TIME*maxi(1,r.wear):
+			m.s.cash-=price
+			if r.broken:
+				d.log_event(m,"Восстановлен модуль №%d"%r.id)
+			r.broken=false
+			r.wear=0
+			r.effort=0.0
+			r.service=m.s.time
+			d.dirty=true
+			m.rebuild()
+			m.account()

@@ -19,7 +19,6 @@ var sim:
 var debug_routes = false
 var zoom := 2.45
 var lens := 2.45
-var jobs := {}
 var shutters := {}
 var busy := {}
 var effects := 0
@@ -27,12 +26,7 @@ var effects := 0
 func on_step():
 	motion.snapshot(sim)
 
-func repair(pos):
-	if jobs.size()<5:
-		jobs[pos]=sim.s.time+1.6
-
 func reset_fx():
-	jobs.clear()
 	shutters.clear()
 	motion.reset(sim)
 
@@ -74,6 +68,11 @@ func actor(a):
 	if lens>=1.15:
 		draw_rect(Rect2(pos-Vector2(7,1),Vector2(15,2)),Color("1214139e"))
 	sprite(a.role,a.id,pose.frame(motion.alpha,motion.clock),pos,direction)
+	if a.working and a.role in ["engineer","doctor"]:
+		var pin=pos-Vector2(1,31+sin(motion.clock*4))
+		var tint=Color("f4c574") if a.role=="engineer" else Color("b8ebcc")
+		draw_rect(Rect2(pin,Vector2(3,7)),tint)
+		draw_rect(Rect2(pin+Vector2(-2,2),Vector2(7,3)),tint)
 	if a.shot>0:
 		var tip=pos+Vector2(14*direction,-15)
 		draw_line(tip,tip+Vector2(8*direction,-1),Color("ffb14d"),3)

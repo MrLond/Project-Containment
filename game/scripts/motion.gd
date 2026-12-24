@@ -117,6 +117,8 @@ func offset(m,a,pose: Pose,p: Vector2i) -> int:
 	if m.s.rooms[p].kind=="lift":
 		return 0
 	var normal=(a.id*17)%45-22
+	if a.role in ["guard","d"] and m.s.tasks.get(a.id,{}).get("type","") in ["escort","test"]:
+		normal=-14 if a.role=="guard" else 14
 	if p!=a.goal:
 		return normal
 	var preferred=normal

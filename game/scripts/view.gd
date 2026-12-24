@@ -1,5 +1,6 @@
 extends "res://scripts/surface.gd"
 
+signal inspected(id: int)
 signal tapped(cell: Vector2i)
 var center := Vector2(0,-18)
 var eye := center
@@ -75,6 +76,21 @@ func finger(id: int, point: Vector2, down: bool):
 	elif touches.has(id):
 		touches.erase(id)
 		if touches.is_empty() and not moved and origin.distance_to(point) < 9:
+			if sim and not building and lens>=1.6:
+				var nearest=21.0
+				var who=0
+				for a in sim.s.people:
+					if a.hp<=0:
+						continue
+					var pose=motion.get_pose(sim,a)
+					var target=(pose.at(motion.alpha)-Vector2(0,12))/PX
+					var dist=target.distance_to(to_world(point))*lens
+					if dist<nearest:
+						who=a.id
+						nearest=dist
+				if who:
+					inspected.emit(who)
+					return
 			tapped.emit(Vector2i((to_world(point)/TILE).round()))
 
 func drag(id: int, point: Vector2):
@@ -176,12 +192,16 @@ func _draw():
 			if p in s.rooms:
 				var r=s.rooms[p]
 				halo(p,base)
-				var alarm=s.siren or s.alert or p in hazards or r.zone in zones
+				var alarm=s.siren or sim.ops.alarm(sim,p) or p in hazards or r.zone in zones
 				var id=r.scp if not r.scp in s.stolen else ""
 				var key=id if id else r.kind
 				draw_texture(art.frames[key][r.id%2+int(alarm)*2],base)
 				if id:
 					machine(base,id,id in s.events or (id=="914" and p in busy),id in s.events)
+				if r.watch:
+					draw_rect(Rect2(base+Vector2(14,13),Vector2(7,4)),Color("e9d6a4"))
+				if r.get("isolated",false):
+					draw_rect(Rect2(base+Vector2(44,35),Vector2(51,3)),Color("cf8842"))
 				if r.kind=="gate":
 					sealed(p,base)
 				if r.kind=="lift":
@@ -190,6 +210,8 @@ func _draw():
 					for dx in [6,128]:
 						draw_rect(Rect2(base+Vector2(dx,13),Vector2(6,3)),Color("ffb378"))
 						draw_rect(Rect2(base+Vector2(dx-5,10),Vector2(16,10)),Color("ff60242d"))
+				if r.wear==1:
+					draw_rect(Rect2(base+Vector2(120,16),Vector2(5,5)),Color("d9a241"))
 				if r.broken:
 					damage(base,r)
 				plaque(base,r,id)
@@ -225,8 +247,3 @@ func _draw():
 	for unit in s.people:
 		if unit.hp>0 and visible_at(unit.pos,a,b):
 			actor(unit)
-	for p in jobs.keys():
-		if motion.clock>=jobs[p] or p not in s.rooms:
-			jobs.erase(p)
-		elif visible_at(p,a,b):
-			sprite("tech",0,56+int(motion.clock*7)%8,Vector2(p)*UNIT+Vector2(28,26))

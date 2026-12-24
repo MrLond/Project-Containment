@@ -75,7 +75,7 @@ static func tick(m):
 			if a.cool<=0:
 				if enemy.pos.x != a.pos.x:
 					a.facing = signi(enemy.pos.x-a.pos.x)
-				enemy.hp -= 10
+				m.ops.Services.harm(m,enemy,10,"Штурм")
 				a.shot = 0.24
 				a.cool = 0.9
 			continue

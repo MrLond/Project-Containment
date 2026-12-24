@@ -41,15 +41,16 @@ func run():
 		await process_frame
 	assert(m.s==state)
 	var p=Vector2i(-1,0)
-	m.s.rooms[p].broken=true
-	var balance=m.s.cash
-	m.s.cash=0
-	m.Response.upkeep(m)
-	assert(v.jobs.is_empty())
-	m.s.cash=balance
-	m.Response.upkeep(m)
-	assert(v.jobs.has(p) and m.s.cash<balance)
-	v.reset_fx()
-	assert(v.jobs.is_empty())
+	assert(not m.build(Vector2i(-2,0),"shop"))
+	assert(not m.build(Vector2i(-3,0),"clinic"))
+	assert(not m.staff("doctor") and not m.staff("engineer"))
+	m.ops.Services.damage(m,p,2)
+	var guard=m.s.people[0]
+	guard.hp=10
+	m.s.speed=1
+	m.advance(1)
+	assert(m.s.rooms[p].broken)
+	m.advance(22)
+	assert(not m.s.rooms[p].broken and guard.hp==90)
 	print("PASS visuals / atlases, cards, grid, pause, repair")
 	quit()

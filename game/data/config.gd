@@ -9,10 +9,13 @@ const CALL = 2400
 const TRAIN = 1600
 const REPAIR = 0.08
 const APPROACH = 12.0
-const SECTIONS = {"admin":"Администрация","safe":"Safe","euclid":"Euclid","keter":"Keter"}
+const SECTIONS = {"admin":"Администрация","safe":"Safe","euclid":"Euclid","keter":"Keter","lab":"Исследования","post":"Безопасность","block":"Блок D","clinic":"Медицина","shop":"Технический сектор"}
 const CLASSES = ["safe","euclid","keter"]
 # title, construction, daily upkeep, capacity, function
 const ROOMS = {
+	"clinic":["Медпункт",2700,85,2,"Койки и рабочие места врачей"],
+	"shop":["Мастерская",2000,60,3,"Обслуживание и восстановление модулей"],
+	"shelter":["Бункер",3200,65,5,"Укрытие гражданского персонала"],
 	"hall":["Коридор",300,5,8,"Соединяет соседние модули"],
 	"safe_hall":["Коридор Safe",300,5,8,"Проход внутри зоны Safe"],
 	"euclid_hall":["Коридор Euclid",300,5,8,"Проход внутри зоны Euclid"],
@@ -31,6 +34,8 @@ const ROOMS = {
 }
 # title, home, daily pay, hiring, hp, speed, damage
 const STAFF = {
+	"doctor":["Врачи","clinic",55,320,65,0.80,0],
+	"engineer":["Инженеры","shop",45,220,70,0.74,0],
 	"guard":["Охрана","post",50,250,90,0.84,14],
 	"science":["Учёные","lab",40,200,45,0.57,0],
 	"d":["Класс D","block",15,90,40,0.65,0],

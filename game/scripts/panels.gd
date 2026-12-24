@@ -4,7 +4,10 @@ const C = preload("res://data/config.gd")
 const Files = preload("res://data/records.gd")
 var tabs := {}
 const Save = preload("res://scripts/save.gd")
-const TITLES = {"build":"Стройка","modules":"Модули","staff":"Персонал","scp":"Архив SCP","finance":"Финансы","control":"Управление","system":"Дирекция","start":"УЗЕЛ 07   /   Архив","new":"Новая партия","room":"Модуль","place":"Установка","remove":"Снос","end":"Связь потеряна","card":"Досье объекта","dev":"Отладка","credits":"Источники"}
+const Inspect=preload("res://scripts/inspection.gd")
+var live: Label
+var person_id=0
+const TITLES = {"person":"Сотрудник","research":"Исследования","journal":"Сводка","dept":"Сектор","alarms":"Тревоги","build":"Стройка","modules":"Модули","staff":"Персонал","scp":"Архив SCP","finance":"Финансы","control":"Управление","system":"Дирекция","start":"УЗЕЛ 07   /   Архив","new":"Новая партия","room":"Модуль","place":"Установка","remove":"Снос","end":"Связь потеряна","card":"Досье объекта","dev":"Отладка","credits":"Источники"}
 var sim = preload("res://scripts/sim.gd").new()
 var view = preload("res://scripts/view.gd").new()
 var hud := Control.new()
@@ -173,12 +176,53 @@ func card(id):
 	subject = id
 	open_menu("card")
 
+func inspect_person(id):
+	person_id=id
+	open_menu("person")
+
+func live_text():
+	match page:
+		"person": return Inspect.agent(sim,person_id)
+		"room": return Inspect.room(sim,chosen)
+		"research": return Inspect.study(sim)
+		"journal": return Inspect.journal(sim)
+	return ""
+
+func set_dept(key):
+	sim.s.rooms[chosen].dept=key
+	sim.ops.dirty=true
+	open_menu("room")
+
+func toggle_field(key):
+	var r=sim.s.rooms[chosen]
+	r[key]=not r.get(key,false)
+	sim.routes.clear()
+	sim.ops.dirty=true
+	open_menu("room")
+
 func content(key):
 	var s = sim.s
 	match key:
+		"person","journal":
+			live=note(live_text())
+		"dept":
+			for k in sim.ops.O.DEPTS:
+				action(sim.ops.O.DEPTS[k],set_dept.bind(k))
+		"alarms":
+			for k in sim.ops.O.DEPTS:
+				action(("Отбой • " if k in s.local else "Тревога • ")+sim.ops.O.DEPTS[k],command.bind("local",k))
+		"research":
+			live=note(live_text(),GOLD)
+			action("Автовыбор   "+("ВКЛ" if s.auto else "ВЫКЛ"),func(): s.auto=not s.auto; s.priority=""; open_menu("research"))
+			for id in C.OBJECTS:
+				if sim.locate(id)!=sim.NONE and id in sim.ops.O.PROTOCOLS and id!=s.study.get("id",""):
+					note(Inspect.protocol(sim,id))
+					action("Назначить SCP-"+id,func(): done(sim.ops.Research.request(sim,id),"research"))
+			for report in s.reports:
+				note(report)
 		"start","system":
 			if key == "start":
-				note("PROJECT CONTAINMENT   /   03",GOLD)
+				note("PROJECT CONTAINMENT   /   05",GOLD)
 				action("Продолжить",start.bind(false))
 			else:
 				action("Сохранить",func(): call("save_game"))
@@ -215,19 +259,19 @@ func content(key):
 		"build":
 			for group in C.SECTIONS:
 				var picture = "control" if group=="admin" else group
-				var btn = action(C.SECTIONS[group],show_section.bind(group),view.art.accent(group))
+				var btn = action(C.SECTIONS[group],show_section.bind(group),view.art.accent(group if group in C.CLASSES else "admin"))
 				btn.icon = view.art.tiles[picture]
 				btn.add_theme_constant_override("icon_max_width",86)
 				btn.custom_minimum_size.y = 62
 				btn.add_theme_font_size_override("font_size",19)
 				btn.add_theme_constant_override("h_separation",16)
 		"modules":
-			var tint = view.art.accent(section)
+			var tint = view.art.accent(section if section in C.CLASSES else "admin")
 			action("‹   Разделы    /    "+C.SECTIONS[section],open_menu.bind("build"),tint)
 			var options = []
-			if section=="admin":
+			if section not in C.CLASSES:
 				for kind in C.ROOMS:
-					if kind != "entry" and sim.sector(kind)=="admin":
+					if kind != "entry" and sim.sector(kind)=="admin" and sim.ops.O.TYPES.get(kind,"admin")==section:
 						options.append(kind)
 			else:
 				options = [section,section+"_hall","gate"]
@@ -238,7 +282,7 @@ func content(key):
 				btn.icon = view.art.tiles[kind]
 				btn.add_theme_constant_override("icon_max_width",55)
 				btn.add_theme_font_size_override("font_size",16)
-			if section!="admin":
+			if section in C.CLASSES:
 				note("Поставьте шлюз на границе. Камеры и коридоры одного класса образуют общую зону.")
 		"place":
 			var r = C.ROOMS[mode]
@@ -264,6 +308,7 @@ func content(key):
 			for i in 3:
 				train_line(i)
 		"scp":
+			action("Исследования и отчёты",open_menu.bind("research"),GOLD)
 			for id in C.OBJECTS:
 				var p = sim.locate(id)
 				var line=action("  SCP-%s       %-7s     %s" % [id,C.OBJECTS[id][0].to_upper(),"НА БАЗЕ" if p != sim.NONE else money(C.OBJECTS[id][2])],card.bind(id),view.art.accent(C.OBJECTS[id][0]))
@@ -278,12 +323,14 @@ func content(key):
 			cutoff_text = note("",GOLD)
 			update_finances()
 		"control":
+			action("Оценка и журнал",open_menu.bind("journal"),GOLD)
 			if not sim.controls:
 				note("Для ручного реагирования постройте центр управления. Охрана действует автоматически.")
 			else:
 				action("Световая сирена   "+("ВКЛ" if s.siren else "ВЫКЛ"),command.bind("siren"))
 				action("Тревога   "+("ВКЛ" if s.alert else "ВЫКЛ"),command.bind("alert"),RED)
 				action("Вызвать МОГ  •  "+money(C.CALL),command.bind("call"))
+				action("Локальные тревоги",open_menu.bind("alarms"))
 				note("Эпсилон-11 «Девятихвостая лиса»\nПрибытие через 10 с, смена 65 с.")
 				var zones = []
 				for p in sim.cells:
@@ -312,6 +359,8 @@ func room_info():
 	note("Мест %d   •   $%d в день" % [sim.capacity(r),d[2]*(1+0.2*(r.level-1))])
 	if r.broken:
 		note("Повреждение • ожидает ремонта",RED)
+	if r.scp:
+		action("К исследованиям",open_menu.bind("research"))
 	if r.zone:
 		if sim.controls:
 			action("Открыть зону" if sim.blocked(chosen) else "Закрыть зону",command.bind("lock",r.zone),GOLD)
@@ -322,6 +371,14 @@ func room_info():
 			for id in C.OBJECTS:
 				if C.OBJECTS[id][0] == r.kind and sim.locate(id) == sim.NONE:
 					order_line(id)
+	live=note(live_text())
+	action("Изменить сектор",open_menu.bind("dept"))
+	action("Убрать пост" if r.watch else "Поставить охрану",toggle_field.bind("watch"))
+	if r.kind=="shelter" and not r.broken:
+		action("Разгерметизировать" if r.get("isolated",false) else "Изолировать",toggle_field.bind("isolated"))
+	for a in sim.s.people:
+		if a.pos==chosen and a.hp>0:
+			action("№%d  •  "%a.id+C.STAFF[a.role][0],inspect_person.bind(a.id))
 	if r.kind == "entry":
 		action("Меню партии",open_menu.bind("system"))
 		return

@@ -3,12 +3,12 @@ extends "res://scripts/economy.gd"
 signal notice(text)
 signal restored
 signal stepped
-signal repaired(cell: Vector2i)
 const Inc = preload("res://scripts/incidents.gd")
 const Response = preload("res://scripts/response.gd")
 const Work = preload("res://scripts/work.gd")
 const Session = preload("res://scripts/session.gd")
 const Raid = preload("res://scripts/raid.gd")
+var ops=preload("res://scripts/dispatch.gd").new()
 const STEP := 0.1
 const DAY := 60.0
 var carry := 0.0
@@ -45,6 +45,7 @@ func restore(state):
 		expense = rate[1]
 		research = rate[2]
 		wages = rate[3]
+	ops.init(self)
 	restored.emit()
 
 func day() -> int:
@@ -66,12 +67,15 @@ func tick():
 		if int(s.time) >= 75 and int(s.time)%30 == 15:
 			Inc.check(self)
 		if int(s.time)>=120 and int(s.time)%60==0:
+			ops.Services.wear(self)
 			Raid.attempt(self)
 	Response.dispatch(self)
 	Raid.tick(self)
 	Inc.tick(self)
+	ops.tick(self)
+	var assigned=s.tasks
 	for a in s.people:
-		if not Response.respond(self,a):
+		if (a.id not in assigned or not ops.execute(self,a)) and not Response.respond(self,a):
 			Work.duty(self,a)
 	s.cash += (income-expense)*STEP/DAY
 	s.stats.peak = maxf(s.stats.peak,s.cash)

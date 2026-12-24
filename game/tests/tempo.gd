@@ -37,16 +37,16 @@ func _initialize():
 	m.rng.seed=812
 	assert(not m.build(Vector2i(-2,0),"lab"))
 	assert(not m.build(Vector2i(2,0),"safe"))
-	assert(not m.acquire("914"))
+	assert(not m.acquire("500"))
 	assert(not m.staff("science"))
 	var a=m.s.people.back()
 	while not a.working and m.s.time<18:
 		m.tick()
 	var started=m.s.time
-	assert(a.working and is_equal_approx(a.wait,12.0))
+	assert(a.working and m.s.study.stage==2)
 	while a.working and m.s.time<35:
 		m.tick()
 	var duration=m.s.time-started
-	assert(duration>=12 and duration<=12.21)
+	assert(duration>=14 and duration<=16)
 	print("PASS tempo / first research at ",started," duration ",duration)
 	quit()

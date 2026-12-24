@@ -2,7 +2,7 @@ extends RefCounted
 
 static func log_event(m,text):
 	m.s.log.push_front("Д%02d  %s" % [m.day(),text])
-	if m.s.log.size() > 12:
+	if m.s.log.size() > m.ops.O.LOG_SIZE:
 		m.s.log.pop_back()
 	m.notice.emit(text)
 
@@ -24,6 +24,7 @@ static func risk(m,id):
 		risk_value *= 2.4
 	if d[6]=="clock" and m.counts.guard < 2:
 		risk_value *= 2
+	risk_value*=1+m.s.rooms[p].wear
 	if m.blocked(p):
 		risk_value *= 0.4
 	return risk_value
@@ -62,11 +63,11 @@ static func audit(m,e):
 			e.amount = 0
 
 static func overload(m,e):
-	m.s.rooms[e.home].broken = true
+	m.ops.Services.damage(m,e.home,2)
 	e.delay = 3
 	for a in m.s.people:
 		if a.pos == e.home and a.hp>0:
-			a.hp -= 4
+			m.ops.Services.harm(m,a,4,"Нарушение содержания")
 
 static func bounce(m,e):
 	var options = []
@@ -81,18 +82,18 @@ static func bounce(m,e):
 	e.delay = maxf(0.35,1.1-e.age*0.02)
 	for a in m.s.people:
 		if a.pos == e.pos and a.hp>0:
-			a.hp -= 17
+			m.ops.Services.harm(m,a,17,"Нарушение содержания")
 	if m.s.rooms[e.pos].kind not in ["entry","control"] and m.rng.randf()<0.2:
-		m.s.rooms[e.pos].broken = true
+		m.ops.Services.damage(m,e.pos,2)
 
 static func lure(m,e):
 	for a in m.s.people:
-		if a.role in ["science","d"] and m.step(a.pos,e.pos)!=m.NONE:
+		if a.role in ["science","d"] and not m.s.alert and m.s.rooms[a.pos].kind!="shelter" and m.step(a.pos,e.pos)!=m.NONE:
 			a.goal = e.pos
 			a.wait = 1.2
 			a.working = false
 			if a.pos == e.pos:
-				a.hp -= 14
+				m.ops.Services.harm(m,a,14,"Нарушение содержания")
 
 static func multiply(m,e):
 	e.delay = 4
@@ -102,5 +103,5 @@ static func multiply(m,e):
 			if q not in e.spread and m.blocked(q)==m.blocked(p):
 				e.spread.append(q)
 				if m.s.rooms[q].kind not in ["control","entry"]:
-					m.s.rooms[q].broken = true
+					m.ops.Services.damage(m,q,2)
 				return

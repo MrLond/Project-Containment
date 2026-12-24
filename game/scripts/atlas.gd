@@ -1,7 +1,7 @@
 extends RefCounted
 
 const OBJECTS=["500","914","012","018","871"]
-const ROOMS=["post","entry","gate","lab","control","lift","hall","barracks","block","safe","euclid","keter","safe_hall","euclid_hall","keter_hall"]+OBJECTS
+const ROOMS=["post","entry","gate","lab","control","lift","hall","barracks","block","safe","euclid","keter","safe_hall","euclid_hall","keter_hall","clinic","shop","shelter"]+OBJECTS
 const SIZE=Vector2(140,77)
 var frames={}
 

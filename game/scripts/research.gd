@@ -1,0 +1,160 @@
+extends RefCounted
+const O=preload("res://data/operations.gd")
+const ROLES=["science","guard","d"]
+
+static func close(m,d,success,reason):
+	var s=m.s
+	var t=s.study
+	var value=O.PROTOCOLS[t.id][8] if success else 0
+	for p in [t.site,t.home,t.lab,t.gear]:
+		d.used.erase("study"+str(p))
+	for uid in t.members:
+		var a=d.people.get(uid)
+		if a:
+			a.working=false
+			a.wait=0
+			a.goal=a.home
+			if a.role=="d":
+				a.returning=a.pos!=a.home or a.hp<d.maximum(m,a)
+		if d.jobs.get(uid,{}).get("type","")=="test":
+			d.jobs.erase(uid)
+	s.points[t.id]=s.points.get(t.id,0)+value
+	var result="SCP-%s  •  "%t.id+reason+"  +%d"%value
+	s.reports.push_front(result)
+	if s.reports.size()>30:
+		s.reports.pop_back()
+	s.completed=s.get("completed",0)+int(success)
+	s.failed=s.get("failed",0)+int(not success)
+	d.log_event(m,result)
+	s.study={}
+	s.retry=s.time+O.RETRY
+	s.delay=reason
+	m.account()
+
+static func request(m,id):
+	if m.s.study:
+		return "Группа уже занята"
+	m.s.priority=id
+	m.s.retry=0.0
+	m.s.delay="Проверка условий"
+	m.ops.dirty=true
+	return ""
+
+static func eligible(m,d,p):
+	return p in m.s.rooms and not m.s.rooms[p].broken and not m.blocked(p) and not d.alarm(m,p) and p not in d.unsafe
+
+static func start(m,d,id):
+	var s=m.s
+	var c=O.PROTOCOLS[id]
+	var p=m.locate(id)
+	if not eligible(m,d,p) or s.rooms[p].wear or id in s.stolen or s.rooms[p].level<c[10]:
+		return "Нет доступа к камере"
+	var facilities={}
+	for kind in ["lab",c[3]]:
+		for loc in d.facilities.get(kind,[]):
+			if eligible(m,d,loc) and not s.rooms[loc].wear and d.reachable(m,loc,p):
+				facilities[kind]=loc
+				break
+		if kind not in facilities:
+			return "Нужно помещение • "+m.C.ROOMS[kind][0]
+	var dest=facilities[c[3]] if c[4] else p
+	var members=[]
+	var escort=0
+	var subject=0
+	for i in 3:
+		for n in c[i]:
+			var a=d.pick(m,ROLES[i],dest,members)
+			if not a:
+				return "Нет свободных • "+m.C.STAFF[ROLES[i]][0]
+			if not eligible(m,d,a.home) or not d.reachable(m,a.pos,a.home):
+				return "Нет доступа к рабочему месту"
+			members.append(a.id)
+			if i==1:
+				escort=a.id
+			if i==2:
+				subject=a.id
+				if not d.arrived(a,a.home):
+					return "Ожидается возврат D"
+	s.study={"id":id,"home":p,"site":dest,"lab":facilities.lab,"gear":facilities[c[3]],"members":members,"guard":escort,"subject":subject,"stage":0,"elapsed":0.0,"reason":"","wounded":false}
+	s.priority=""
+	d.log_event(m,"Начат протокол SCP-"+id)
+	return ""
+
+static func plan(m,d):
+	var s=m.s
+	if not s.study and s.time>=s.retry and not s.alert:
+		var ids=[s.priority] if s.priority else []
+		if not ids and s.auto:
+			for p in m.chambers:
+				var id=s.rooms[p].scp
+				if id in O.PROTOCOLS:
+					ids.append(id)
+			ids.sort_custom(func(a,b):return s.points.get(a,0)<s.points.get(b,0))
+		s.delay="Нет заявки"
+		for id in ids:
+			s.delay=start(m,d,id)
+			if not s.delay:
+				break
+	if not s.study:
+		return
+	var t=s.study
+	var c=O.PROTOCOLS[t.id]
+	if s.alert or t.id in s.events or t.id in s.stolen:
+		close(m,d,false,"Прервано • тревога или ЧС")
+		return
+	for p in [t.site,t.home,t.lab,t.gear]:
+		if not eligible(m,d,p) or not d.reachable(m,t.lab,p):
+			close(m,d,false,"Прервано • отказ или нет доступа")
+			return
+		if m.s.rooms[p].wear:
+			close(m,d,false,"Оборудование повреждено")
+			return
+		d.used["study"+str(p)]=1
+	if t.elapsed>O.TIMEOUT:
+		close(m,d,false,"Прервано • превышено время сбора")
+		return
+	var all_here=true
+	for uid in t.members:
+		var a=d.people.get(uid)
+		if not a or a.hp<=0:
+			close(m,d,false,"Прервано • потеря участника")
+			return
+		if t.stage>=5 and uid==t.get("victim",0):
+			continue
+		if uid in d.jobs or d.health(m,a)<4 or not eligible(m,d,a.home):
+			close(m,d,false,"Прервано • участник недоступен")
+			return
+		var p=t.site
+		if t.stage==0 and t.subject and a.role in ["guard","d"]:
+			p=d.people[t.subject].home if t.subject in d.people else a.home
+		if t.stage>=5:
+			p=a.home
+			if t.stage==5 and t.subject and uid==t.guard and not t.wounded and t.subject in d.people:
+				p=d.people[t.subject].home
+		if not d.reachable(m,a.pos,p):
+			close(m,d,false,"Прервано • путь закрыт")
+			return
+		all_here=all_here and d.arrived(a,p)
+		var label=O.STAGES[t.stage]
+		if t.subject and a.role=="guard" and t.stage in [0,1,5]:
+			label="Конвой D-%d"%t.subject
+		d.assign(a,"test",p,label,t.id)
+	t.elapsed+=maxf(0,s.time-t.get("previous",s.time))
+	t.previous=s.time
+	t.reason="" if all_here else "Ожидается прибытие группы"
+	if not all_here or t.elapsed<[0,0,c[5],c[6],c[7],0,1][t.stage]:
+		return
+	if t.stage==4 and m.rng.randf()<c[9]:
+		var victim=d.people[t.subject if t.subject else t.members[0]]
+		var damage=victim.hp if victim.role=="d" and m.rng.randf()<O.SEVERE_RISK else O.DAMAGE
+		d.Services.harm(m,victim,damage,"Эксперимент")
+		if victim.hp<=0:
+			close(m,d,false,"Потеря испытуемого")
+			return
+		t.wounded=true
+		t.victim=victim.id
+	if t.stage==6:
+		close(m,d,true,c[11]+(" • травма" if t.wounded else ""))
+		return
+	t.stage+=1
+	t.elapsed=0.0

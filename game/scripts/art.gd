@@ -20,7 +20,7 @@ func _init():
 	super()
 	for kind in ROOMS:
 		tiles[kind] = frames[kind][0]
-	for role in ["guard","mtf","raid","science","d","tech"]:
+	for role in ["guard","mtf","raid","science","d","doctor","engineer"]:
 		actors[role]=actors.size()
 
 func glyph(key):

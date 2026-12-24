@@ -2,6 +2,35 @@ extends "res://tests/paint/fixtures.gd"
 
 func interior(k,v):
 	match k:
+		"clinic":
+			for x in [8,86]:
+				shadow(x,58,43)
+				case_at(x,49,43,5,"d3e0d7")
+				for u in [x+2,x+37]:
+					b(u,54,3,6,DARK)
+				b(x,43,4,9,MID)
+				b(x+4,46,10,3,PAPER)
+				b(x+14,45,26,5,"629697")
+				monitor(x+8,23,22,14,v)
+			case_at(56,19,24,21,PAPER)
+			b(65,22,6,15,RED)
+			b(60,27,16,5,RED)
+		"shop":
+			desk(9,88)
+			case_at(15,18,66,21,"805c3d")
+			for x in range(20,78,10):
+				b(x,22,2,13,EDGE)
+				b(x-2,22+v,6,4,MID)
+			locker(103,17,20,42,"8b7449")
+			stripes(10,50,82,4)
+			panel(87,26)
+		"shelter":
+			vault("keter",v)
+			for x in [8,96]:
+				case_at(x,46,35,12,"706443")
+				stripes(x,46,34,3)
+			case_at(48,17,44,11,"364f38")
+			mark(52,20,"B-07",PAPER)
 		"lab": lab(v)
 		"control": control(v)
 		"block","barracks": quarters(k=="block",v)

@@ -30,8 +30,8 @@ func account():
 		counts[a.role] += 1
 		if a.hp > 0:
 			wages += C.STAFF[a.role][2]
-			if a.role in ["science","d"] and a.working and a.pos in s.rooms and not blocked(a.pos):
-				var r = s.rooms[a.pos]
+			if a.role in ["science","d"] and a.working and s.get("study",{}).get("stage",-1)==3 and a.pos in s.rooms and not blocked(a.pos):
+				var r = s.rooms[s.study.home]
 				if r.scp and not r.broken and r.scp not in s.events and r.scp not in s.stolen:
 					research += (C.RESEARCH if a.role == "science" else C.ASSIST)*s.rooms[a.home].level
 	income += research
@@ -65,6 +65,8 @@ func staff(role, add = true) -> String:
 		var a = s.people[i]
 		if a.role == role and not a.temp and not blocked(a.pos):
 			s.people.remove_at(i)
+			if s.has("tasks"):
+				s.tasks.erase(a.id)
 			account()
 			return ""
 	return "Нет доступных сотрудников"

@@ -13,10 +13,10 @@ func _ready():
 	TranslationServer.set_locale("ru")
 	sim.notice.connect(message)
 	view.sim = sim
-	sim.repaired.connect(view.repair)
 	add_child(view)
 	view.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	view.tapped.connect(select_cell)
+	view.inspected.connect(inspect_person)
 	hud.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(hud)
 	hud.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -93,8 +93,8 @@ func set_speed(rate):
 
 func refresh():
 	var s = sim.s
-	incident.visible = not (s.events.is_empty() and s.raiders.is_empty() and not s.eta and not s.stay and not s.siren and not s.alert)
-	var status = "ТРЕВОГА" if s.alert else "СИРЕНА" if s.siren else ""
+	incident.visible = not (s.events.is_empty() and s.raiders.is_empty() and not s.eta and not s.stay and not s.siren and not s.alert and not s.local)
+	var status = "ТРЕВОГА" if s.alert else "СИРЕНА" if s.siren else "Локальная тревога" if s.local else ""
 	if s.raiders:
 		var eta = s.raiders[0].get("approach",0.0)
 		status = "КПП   /   До штурма %d с" % ceili(eta) if eta>0 else "ШТУРМ"
@@ -130,7 +130,7 @@ func _process(delta):
 		if sim.s.end:
 			open_menu("end")
 			save_game(false)
-		if sim.s.speed and (view.shutters or view.jobs or sim.s.people or sim.s.events or sim.s.raiders or sim.s.siren or sim.s.alert):
+		if sim.s.speed and (view.shutters or sim.s.people or sim.s.events or sim.s.raiders or sim.s.siren or sim.s.alert):
 			view.queue_redraw()
 		autosave += delta
 		if autosave > 30:
@@ -139,6 +139,8 @@ func _process(delta):
 	if elapsed > 0.15:
 		elapsed = 0
 		refresh()
+		if is_instance_valid(live) and live.is_inside_tree():
+			live.text=live_text()
 		if page == "finance":
 			update_finances()
 		if page == "dev" and is_instance_valid(metrics):

@@ -6,6 +6,7 @@ const UNIFORM={
 	"raid":["706543","9b9058","373830"],
 	"science":["c9d0c8","f1f0dd","858f91"],
 	"d":["cd5821","ed8434","863c23"],
+	"doctor":["599998","a2d4cb","38595c"],
 	"tech":["495455","788585","293638"]
 }
 
@@ -164,12 +165,19 @@ func body(role,v,n,sub=0):
 		b(hand+1,height,2,2,skin)
 		if role=="tech":
 			case_at(5,16,8,5,"994735")
+	if role=="doctor":
+		b(x-4,y,9,3,PAPER)
+		b(x,y,1,3,RED)
+		b(x-1,y+1,3,1,RED)
+		case_at(5,15,8,6,PAPER)
+		b(8,16,2,4,RED)
+		b(7,17,4,2,RED)
 	if n==5 and not armed:
 		p(x+2,y+3,skin)
 	return img
 
 func bake():
-	var result=Image.create_empty(26*74,26*18,false,Image.FORMAT_RGBA8)
+	var result=Image.create_empty(26*74,26*21,false,Image.FORMAT_RGBA8)
 	var i=0
 	for role in UNIFORM:
 		for v in 3:
