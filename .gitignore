@@ -1,0 +1,10 @@
+.tools/
+build/
+game/.godot/
+game/android/
+*.keystore
+*.tmp
+*.log
+*.apk
+*.pck
+*.exe
