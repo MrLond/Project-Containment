@@ -51,6 +51,7 @@ static func tick(m):
 		if a.hp<=0:
 			if a.loot:
 				s.stolen.erase(a.loot)
+				m.account()
 			s.raiders.remove_at(i)
 			continue
 		a.wait -= m.STEP
@@ -76,6 +77,7 @@ static func tick(m):
 			if id and id not in s.events and id not in s.stolen:
 				a.loot = id
 				s.stolen[id] = true
+				m.account()
 				a.retreat = true
 				Inc.log_event(m,"Перехватите носителя SCP-"+id)
 			else:

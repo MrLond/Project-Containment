@@ -33,7 +33,15 @@ func restore(state):
 	rng.state = s.seed_state
 	carry = 0
 	rebuild()
+	var rate = s.get("rate",[])
 	account()
+	# Payroll is sampled once per second. Keep the current sample across a load.
+	if rate.size()==4:
+		s.rate = rate
+		income = rate[0]
+		expense = rate[1]
+		research = rate[2]
+		wages = rate[3]
 
 func day() -> int:
 	return 1 + floori(s.time / DAY)

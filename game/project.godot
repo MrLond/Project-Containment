@@ -1,6 +1,7 @@
 config_version=5
 
 [application]
+config/icon="res://assets/icon.svg"
 config/name="Project Containment"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 run/main_scene="res://scenes/game.tscn"
@@ -22,6 +23,7 @@ pointing/emulate_touch_from_mouse=false
 
 [internationalization]
 locale/fallback="ru"
+locale/translations=PackedStringArray("res://localization/ru.po")
 
 [rendering]
 renderer/rendering_method="gl_compatibility"
@@ -29,3 +31,5 @@ renderer/rendering_method.mobile="gl_compatibility"
 textures/canvas_textures/default_texture_filter=0
 textures/default_filters/use_nearest_mipmap_filter=false
 environment/defaults/default_clear_color=Color(0.033,0.055,0.083,1)
+
+textures/vram_compression/import_etc2_astc=true

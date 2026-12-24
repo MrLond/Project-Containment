@@ -2,7 +2,7 @@ extends "res://scripts/ui.gd"
 
 const C = preload("res://data/config.gd")
 const Save = preload("res://scripts/save.gd")
-const TITLES = {"build":"Стройка","staff":"Персонал","scp":"Архив SCP","finance":"Финансы","control":"Управление","system":"Дирекция","start":"УЗЕЛ 07   /   Архив","new":"Новая партия","room":"Модуль","place":"Установка","remove":"Снос","end":"Связь потеряна","card":"Досье объекта","dev":"Отладка"}
+const TITLES = {"build":"Стройка","staff":"Персонал","scp":"Архив SCP","finance":"Финансы","control":"Управление","system":"Дирекция","start":"УЗЕЛ 07   /   Архив","new":"Новая партия","room":"Модуль","place":"Установка","remove":"Снос","end":"Связь потеряна","card":"Досье объекта","dev":"Отладка","credits":"Источники"}
 var sim = preload("res://scripts/sim.gd").new()
 var view = preload("res://scripts/view.gd").new()
 var hud := Control.new()
@@ -15,7 +15,12 @@ var mode := ""
 var subject := ""
 var toast: Label
 var until := 0
+var testing := false
 var previous := ""
+var selected_event := 0
+var metrics: Label
+var finance_text: Label
+var cutoff_text: Label
 
 func money(value):
 	return "$ %s" % String.num(value,0)
@@ -39,7 +44,6 @@ func action(text, call, tint = ICE):
 	return button(list,text,call,tint)
 
 func done(error, target, success = "Готово"):
-	message(error if error else success)
 	sim.account()
 	view.queue_redraw()
 	var offset = scroll.scroll_vertical if page == target and is_instance_valid(scroll) else 0
@@ -47,6 +51,7 @@ func done(error, target, success = "Готово"):
 		open_menu(target)
 		if offset:
 			scroll.set_deferred("scroll_vertical",offset)
+	message(error if error else success)
 
 func close():
 	open_menu("")
@@ -54,10 +59,16 @@ func close():
 func open_menu(key):
 	if page in ["start","end","new"] and key != page and key != "new":
 		return
+	if key == "dev" and not OS.is_debug_build():
+		return
 	page = key
-	if is_instance_valid(panel):
+	if key != "":
+		toast.text = ""
+	if is_instance_valid(panel) and panel.get_parent():
 		panel.get_parent().remove_child(panel)
 		panel.queue_free()
+	panel = null
+	view.ghost = mode if page == "place" else ""
 	view.preview = null
 	view.queue_redraw()
 	if page == "":
@@ -110,7 +121,8 @@ func start(fresh):
 	page = ""
 	open_menu("end" if sim.s.end else "")
 	view.focus_at(Vector2i.ZERO)
-	Save.write(sim.s)
+	if not testing and not Save.write(sim.s):
+		message("Ошибка записи")
 
 func ask_new():
 	previous = page
@@ -146,8 +158,26 @@ func content(key):
 				action("Сохранить",func(): call("save_game"))
 				action("Загрузить",start.bind(false))
 			action("Новая партия",ask_new,GOLD)
+			if key == "system" and OS.is_debug_build():
+				action("Режим разработчика",open_menu.bind("dev"))
+			note("SCP Foundation   •   CC BY-SA 3.0\nscpwiki.com   /   авторы и лицензия")
+			if key == "system":
+				action("Авторы",open_menu.bind("credits"))
 			note("Стройте камеры рядом со шлюзом. Выберите камеру и запросите объект. Для нового этажа соедините два лифта по вертикали.")
 			note("Перетащите карту одним пальцем. Масштаб меняется двумя пальцами или колесом мыши.")
+		"credits":
+			var f = FileAccess.open("res://ATTRIBUTION.md",FileAccess.READ)
+			if f:
+				note(f.get_as_text())
+		"dev":
+			metrics = note("Телеметрия",GOLD)
+			action("+ $50 000",dev_money)
+			action("Создать охранника",dev_staff)
+			action("Маршруты   /   "+("ВКЛ" if view.debug_routes else "ВЫКЛ"),dev_routes)
+			action("Штурм",dev_raid,RED)
+			for id in C.OBJECTS:
+				if sim.locate(id) != sim.NONE:
+					action("ЧС    /   SCP-"+id,dev_breach.bind(id),RED)
 		"end":
 			note(s.end,RED,22)
 			note("Прожито дней    %d\nМаксимум    %s\nПолучено SCP    %d\nНарушений    %d\nПотери    %d\nОтражено штурмов    %d" % [sim.day()-1,money(s.stats.peak),s.stats.acquired,s.stats.breaches,s.stats.deaths,s.stats.defended],Color.WHITE,18)
@@ -167,6 +197,7 @@ func content(key):
 			var error = sim.check(chosen,mode)
 			view.preview = chosen
 			view.valid = not error
+			reveal_cell()
 			note("%s   •   %s" % [r[0],money(r[1])],GOLD,19)
 			note(r[4]+"   /   $%d в день" % r[2])
 			note(error if error else "Позиция %d, %d подходит" % [chosen.x,chosen.y],RED if error else ICE)
@@ -194,6 +225,10 @@ func content(key):
 			note("SCP-"+subject+"    /    "+d[0].to_upper(),GOLD,20)
 			note(d[1],Color.WHITE,18)
 			note(d[8])
+			if subject in s.events:
+				note("Нарушение содержания",RED)
+			elif subject in s.stolen:
+				note("У нападающих",RED)
 			note("Фонд +$%d   •   камера −$%d / день" % [d[3],C.ROOMS[d[0]][2]])
 			if p == sim.NONE:
 				action("Получить   "+money(d[2]),func(): done(sim.acquire(subject),"scp"))
@@ -201,11 +236,9 @@ func content(key):
 				note("Риск за проверку   %.1f%%" % (100*sim.Inc.risk(sim,subject)))
 				action("К камере",func(): view.focus_at(p); close())
 		"finance":
-			var net = sim.income-sim.expense
-			note("За сутки    /    %+d $" % net,GOLD,21)
-			note("Доходы    +%s\nФонд и объекты    %s\nИсследования    %s" % [money(sim.income),money(sim.income-sim.research),money(sim.research)],ICE,18)
-			note("Расходы    −%s\nЗарплаты    %s\nПомещения и SCP    %s" % [money(sim.expense),money(sim.wages),money(sim.expense-sim.wages)],RED,18)
-			note("До нуля   %.1f дн." % maxf(0,-s.cash/net) if net < 0 else "Положительный баланс потока")
+			finance_text = note("",Color.WHITE,18)
+			cutoff_text = note("",GOLD)
+			update_finances()
 		"control":
 			if not sim.controls:
 				note("Для ручного реагирования постройте центр управления. Охрана действует автоматически.")
@@ -235,12 +268,15 @@ func room_info():
 	var d = C.ROOMS[r.kind]
 	view.preview = chosen
 	view.valid = true
+	reveal_cell()
 	note("%s   /   №%d    ур. %d" % [d[0],r.id,r.level],GOLD,19)
 	note(d[4])
 	note("Мест %d   •   $%d в день" % [sim.capacity(r),d[2]*(1+0.2*(r.level-1))])
 	if r.broken:
 		note("Повреждение • ожидает ремонта",RED)
 	if r.zone:
+		if sim.controls:
+			action("Открыть зону" if sim.blocked(chosen) else "Закрыть зону",command.bind("lock",r.zone),GOLD)
 		note("Зона %d   •   %s" % [r.zone,"закрыта" if sim.blocked(chosen) else "доступна"])
 		if r.scp:
 			action("SCP-"+r.scp,card.bind(r.scp))
@@ -266,9 +302,52 @@ func command(key,zone=0):
 
 func go_to_event():
 	close()
-	if sim.s.events:
-		view.focus_at(sim.s.events.values()[0].pos)
-	elif sim.s.raiders:
-		view.focus_at(sim.s.raiders[0].pos)
+	var targets = sim.s.events.values()
+	if sim.s.raiders:
+		targets.append(sim.s.raiders[0])
+	if targets:
+		var target = targets[selected_event%targets.size()]
+		selected_event = (selected_event+1)%targets.size()
+		view.focus_at(target.pos)
+	elif sim.s.debt > 0:
+		open_menu("finance")
 	else:
 		open_menu("control")
+
+func update_finances():
+	var net = sim.income-sim.expense
+	finance_text.text = "За сутки     %+d $\n\nДоходы    +%s\nФонд и объекты    %s\nИсследования    %s\n\nРасходы    −%s\nЗарплаты    %s\nПомещения и SCP    %s" % [net,money(sim.income),money(sim.income-sim.research),money(sim.research),money(sim.expense),money(sim.wages),money(sim.expense-sim.wages)]
+	cutoff_text.text = "До нуля %.1f дн.   /   до краха %.1f дн." % [maxf(0,-sim.s.cash/net),maxf(0,-sim.s.cash/net)+(120-sim.s.debt)/60] if net<0 else "Поток неотрицательный"
+
+func reveal_cell():
+	var pt = (Vector2(chosen)*view.TILE-view.center)*view.zoom+size/2
+	var margin = view.TILE*view.zoom*0.5
+	if pt.x+margin.x > panel.position.x or pt.x < margin.x or pt.y<80+margin.y or pt.y>size.y-80-margin.y:
+		view.center = Vector2(chosen)*view.TILE+Vector2((size.x-panel.position.x)*0.5/view.zoom,0)
+		view.clamp_camera()
+
+func dev_money():
+	if OS.is_debug_build():
+		sim.s.cash += C.START
+		done("","dev")
+
+func dev_routes():
+	if OS.is_debug_build():
+		view.debug_routes = not view.debug_routes
+		done("","dev")
+
+func dev_staff():
+	if OS.is_debug_build():
+		sim.s.cash += C.STAFF.guard[3]
+		var error = sim.staff("guard")
+		if error:
+			sim.s.cash -= C.STAFF.guard[3]
+		done(error,"dev")
+
+func dev_breach(id):
+	if OS.is_debug_build():
+		done(sim.Inc.breach(sim,id),"dev")
+
+func dev_raid():
+	if OS.is_debug_build():
+		done(sim.Raid.launch(sim),"dev")

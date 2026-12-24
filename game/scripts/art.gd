@@ -10,6 +10,7 @@ const PATTERNS = {
 }
 const PAL = {"w":"e5f5ee","y":"e3ad5c","b":"14202d","g":"748697","r":"ef4644","o":"ff9758","p":"9c3e55"}
 var tiles := {}
+var stones := []
 var sprites := {}
 var img: Image
 
@@ -17,6 +18,8 @@ func box(x,y,w,h,c):
 	img.fill_rect(Rect2i(x,y,w,h),Color(c) if c is String else c)
 
 func _init():
+	for i in 8:
+		stones.append(stone(42+i))
 	for kind in COLORS:
 		tiles[kind] = tile(kind)
 	for id in PATTERNS:
@@ -125,6 +128,15 @@ func tile(k):
 		box(34,9,10,2,c)
 		box(60,22,6,8,"0b1c2a")
 		box(61,23,4,2,c)
+		if k == "entry":
+			box(28,10,23,17,"102232")
+			for i in 3:
+				box(31+i*4,13+i*3,4,3,c)
+				box(31+i*4,23-i*3,4,3,c)
+		if k == "gate":
+			for i in 6:
+				box(25+i*5,25,3,2,c)
+				box(26+i*5,27,3,2,c)
 		if k == "lift":
 			for i in 4:
 				box(13-i,17+i,1+2*i,1,c)
@@ -168,4 +180,36 @@ func tile(k):
 			for y in [14,17,31]:
 				box(9,y,62,2,"162432")
 				box(9,y,62,1,"64798b")
+	return ImageTexture.create_from_image(img)
+
+const GLYPHS = {
+	"build":["...####..","..######.","...###.##","....#..##","...##....","..##.....",".##......","##.......","#........"],
+	"staff":["...###...","...###...","##.###.##","##.....##","...###...","..#####..","#.#####.#","#.#####.#","..#####.."],
+	"scp":["###...###","#.......#","#...#...#","...###...","..#####..","...###...","#...#...#","#.......#","###...###"],
+	"finance":[".......##",".......##","....##.##","....##.##",".##.##.##",".##.##.##",".##.##.##",".........","#########"],
+	"control":["....#....","...###...","..#####..","..##.##..",".###.###.",".#######.","####.####","#########","........."]
+}
+
+func glyph(key):
+	img = Image.create_empty(22,18,false,Image.FORMAT_RGBA8)
+	for y in 9:
+		for x in 9:
+			if GLYPHS[key][y][x]=="#":
+				box(x*2,y*2,2,2,COLORS["gate" if key=="finance" else "keter" if key=="control" else "entry"])
+	return ImageTexture.create_from_image(img)
+
+func stone(seed_value):
+	var rand = RandomNumberGenerator.new()
+	rand.seed = seed_value
+	img = Image.create_empty(80,44,false,Image.FORMAT_RGBA8)
+	img.fill(Color("0b141f"))
+	for n in 58:
+		var x = rand.randi_range(0,68)
+		var y = rand.randi_range(0,40)
+		box(x,y,rand.randi_range(3,12),rand.randi_range(1,4),"101c29" if n%2 else "0e1925")
+	for i in 12:
+		box(i*6,39-i*2,6,1,"142230")
+	box(0,0,80,1,"162330")
+	box(0,0,1,44,"162330")
+	box(0,0,2,2,"425465")
 	return ImageTexture.create_from_image(img)

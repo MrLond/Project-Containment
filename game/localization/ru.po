@@ -1,0 +1,19 @@
+msgid ""
+msgstr ""
+"Language: ru\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "NAV_BUILD"
+msgstr "Стройка"
+
+msgid "NAV_STAFF"
+msgstr "Персонал"
+
+msgid "NAV_SCP"
+msgstr "Архив SCP"
+
+msgid "NAV_FINANCE"
+msgstr "Финансы"
+
+msgid "NAV_CONTROL"
+msgstr "Управление"

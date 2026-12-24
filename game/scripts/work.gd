@@ -23,6 +23,7 @@ static func travel(m, a, speed: float):
 
 static func duty(m,a):
 	if a.pos != a.goal or a.next != a.pos:
+		a.working = false
 		travel(m,a,m.C.STAFF[a.role][5])
 		return
 	if a.wait > 0:

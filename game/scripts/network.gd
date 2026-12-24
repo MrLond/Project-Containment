@@ -54,7 +54,7 @@ func step(src, goal, special = false):
 					continue
 				tree[q] = p
 				queue.append(q)
-		if routes.size() >= 96:
-			routes.clear()
+		if routes.size() >= clampi(int(64000.0/cells.size()),96,256):
+			routes.erase(routes.keys()[0])
 		routes[key] = tree
 	return routes[key].get(src,NONE)

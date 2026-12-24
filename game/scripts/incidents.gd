@@ -12,6 +12,7 @@ static func breach(m,id):
 		return "Объект недоступен"
 	m.s.events[id] = {"id":id,"pos":p,"home":p,"prev":m.NONE,"age":0.0,"delay":1.5,"amount":float(m.C.OBJECTS[id][7]),"spread":[p]}
 	m.s.stats.breaches += 1
+	m.account()
 	log_event(m,"Зона %d  /  нарушение SCP-%s" % [m.s.rooms[p].zone,id])
 	return ""
 
@@ -41,6 +42,7 @@ static func tick(m):
 		e.delay -= m.STEP
 		if e.amount <= 0:
 			m.s.events.erase(id)
+			m.account()
 			log_event(m,"Восстановлено содержание SCP-"+id)
 			continue
 		if e.delay > 0:

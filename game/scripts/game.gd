@@ -21,7 +21,7 @@ func _ready():
 	hud.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	resized.connect(layout)
 	layout()
-	if Save.restore() != null:
+	if not testing and Save.restore() != null:
 		open_menu("start")
 	else:
 		message("Нажмите «Стройка» и поставьте камеру справа от шлюза")
@@ -43,7 +43,10 @@ func layout():
 		speeds.append(button(top,["Ⅱ","×1","×2","×3"][i],set_speed.bind(i),ICE,false))
 	var bottom = bar(hud,Rect2(area.position+Vector2(0,area.size.y-62),Vector2(area.size.x,62)))
 	for key in ["build","staff","scp","finance","control"]:
-		button(bottom,TITLES[key],open_menu.bind(key))
+		var nav = button(bottom,"NAV_"+key.to_upper(),open_menu.bind(key),Color("dcebf5"))
+		nav.icon = view.art.glyph(key)
+		nav.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		nav.add_theme_font_size_override("font_size",16)
 	incident = button(hud,"",go_to_event,RED,false)
 	incident.position = Vector2(area.position.x,area.end.y-122)
 	incident.visible = false
@@ -55,7 +58,7 @@ func layout():
 	refresh()
 
 func set_speed(rate):
-	if page not in ["start","end"]:
+	if page not in ["start","end","new"]:
 		sim.s.speed = rate
 	refresh()
 
@@ -68,6 +71,10 @@ func refresh():
 	if s.events:
 		var e = s.events.values()[0]
 		status = "ЧС    /   Зона %d   •   SCP-%s" % [s.rooms[e.home].zone,e.id]
+	if s.events and s.raiders:
+		status += " + ШТУРМ"
+	if s.events.size()>1:
+		status += "  ×%d" % s.events.size()
 	if s.eta > 0 or s.stay>0:
 		status += "   МОГ   %d с" % ceili(maxf(s.eta,s.stay))
 	if s.debt > 0 or s.loss>1:
@@ -91,7 +98,7 @@ func _process(delta):
 		if sim.s.end:
 			open_menu("end")
 			save_game(false)
-		if sim.s.speed and (sim.s.people or sim.s.events or sim.s.raiders):
+		if sim.s.speed and (sim.s.people or sim.s.events or sim.s.raiders or sim.s.siren or sim.s.alert):
 			view.queue_redraw()
 		autosave += delta
 		if autosave > 30:
@@ -100,12 +107,16 @@ func _process(delta):
 	if elapsed > 0.15:
 		elapsed = 0
 		refresh()
+		if page == "finance":
+			update_finances()
+		if page == "dev" and is_instance_valid(metrics):
+			metrics.text = "%d FPS   /   %d модулей   /   %d агентов" % [Engine.get_frames_per_second(),sim.cells.size(),sim.s.people.size()+sim.s.raiders.size()]
 		if Time.get_ticks_msec() > until:
 			toast.text = ""
 
 func save_game(show = true):
 	autosave = 0
-	if page == "start" or not is_node_ready():
+	if testing or page == "start" or not is_node_ready():
 		return
 	if not Save.write(sim.s):
 		message("Ошибка записи")
@@ -115,7 +126,7 @@ func save_game(show = true):
 func _notification(what):
 	if what in [NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_WM_CLOSE_REQUEST]:
 		frozen = true
-		if is_node_ready() and page != "new":
+		if is_node_ready() and (page != "new" or previous != "start"):
 			save_game(false)
 		view.touches.clear()
 	elif what in [NOTIFICATION_APPLICATION_RESUMED,NOTIFICATION_APPLICATION_FOCUS_IN]:

@@ -10,6 +10,7 @@ var zoom := 2.45
 var touches := {}
 var origin := Vector2.ZERO
 var moved := false
+var ghost = ""
 var preview = null
 var valid := false
 
@@ -84,10 +85,19 @@ func _draw():
 		for y in range(a.y,b.y+1):
 			var p := Vector2i(x,y)
 			var box := Rect2(Vector2(p)*TILE-TILE/2,TILE)
-			draw_rect(box.grow(-0.5),Color("101c28") if (x+y)%2 else Color("101a26"))
-			draw_rect(Rect2(box.position-Vector2.ONE,Vector2(2,2)),Color("354756"))
+			draw_texture_rect(art.stones[posmod(x*31+y*11+x*y,8)],box,false)
 			if p in sim.s.rooms:
 				var r = sim.s.rooms[p]
+				if not sim.s.rooms.has(p+Vector2i.UP):
+					var stripe = Color(art.COLORS[r.kind])
+					draw_rect(Rect2(box.position-Vector2(0,3),Vector2(80,3)),Color("1c3041"))
+					for i in 4:
+						draw_rect(Rect2(box.position+Vector2(4+i*20,-4),Vector2(13,2)),Color("3c5061"))
+					if zoom>=1.15:
+						var title = ("SCP-"+r.scp if r.scp else sim.C.ROOMS[r.kind][0].to_upper())
+						draw_set_transform(((box.position+Vector2(0,-6)-center)*zoom+size*0.5).round(),0,Vector2.ONE*zoom/4)
+						draw_string(ThemeDB.fallback_font,Vector2.ZERO,title,HORIZONTAL_ALIGNMENT_CENTER,320,24,stripe)
+						draw_set_transform((size*0.5-center*zoom).round(),0,Vector2.ONE*zoom)
 				draw_texture_rect(art.tiles[r.kind],box,false)
 				if r.scp and r.scp not in sim.s.events and r.scp not in sim.s.stolen:
 					item(r.scp,box.position+Vector2(40,33))
@@ -109,6 +119,8 @@ func _draw():
 				for i in r.level:
 					draw_rect(Rect2(box.position+Vector2(67-i*4,40),Vector2(3,1)),Color("cbe9ff"))
 			if preview == p:
+				if ghost and not p in sim.s.rooms:
+					draw_texture_rect(art.tiles[ghost],box,false,Color(1,1,1,0.65))
 				draw_rect(box.grow(-1),Color("46ecc5") if valid else Color("ff6255"),false,2)
 	for e in sim.s.events.values():
 		if e.id == "871":
@@ -147,6 +159,10 @@ func person(actor):
 	if actor.facing < 0:
 		rect.size.x = -14
 	draw_texture_rect(art.sprites[actor.role][frame],rect,false)
+	var max_hp = sim.C.STAFF[actor.role][4] + (30*sim.s.training[1] if actor.role == "guard" else 0) if actor.role != "raid" else 42+mini(32,sim.day()*2)
+	if actor.hp < max_hp:
+		draw_rect(Rect2(point-Vector2(6,20),Vector2(12,1)),Color("6b3539"))
+		draw_rect(Rect2(point-Vector2(6,20),Vector2(12*maxf(0,actor.hp/max_hp),1)),Color("75ebae"))
 	if actor.working:
 		draw_rect(Rect2(point-Vector2(2,19),Vector2(4,1)),Color("77ffde"))
 	if actor.shot > 0:

@@ -36,6 +36,7 @@ func account():
 					research += (C.RESEARCH if a.role == "science" else C.ASSIST)*s.rooms[a.home].level
 	income += research
 	expense += wages
+	s.rate = [income,expense,research,wages]
 
 func agent(role, home, temp = false):
 	s.uid += 1
