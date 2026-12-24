@@ -48,8 +48,8 @@ static func room(m,p):
 		problems.append("Угроза")
 	if m.blocked(p):
 		problems.append("Изоляция")
-	if m.ops.alarm(m,p):
-		problems.append("Тревога")
+	if m.s.alert:
+		problems.append(O.ALARMS[m.s.alarm_mode])
 	var text="%s   /   %s\nВнутри %d   •   мест %d\nНазначены  %s"%[O.DEPTS[m.ops.sector(m,p)],O.WEAR[r.wear],count,m.capacity(r),", ".join(staff) if staff else "—"]
 	if r.kind=="lift":
 		var car=m.s.lifts[m.lifts.shafts[p]]
@@ -71,7 +71,7 @@ static func study(m):
 	var s=m.s
 	var t=s.study
 	if not t:
-		return ("Заявка SCP-"+s.priority if s.priority else "Протоколы")+"\n"+("Общая тревога" if s.alert else s.get("delay","Проверка условий"))+"\n"+(s.reports[0] if s.reports else "")
+		return ("Заявка SCP-"+s.priority if s.priority else "Протоколы")+"\n"+(O.ALARMS[s.alarm_mode] if s.alert else s.get("delay","Проверка условий"))+"\n"+(s.reports[0] if s.reports else "")
 	var crew=[]
 	for uid in t.members:
 		crew.append("№"+str(uid))

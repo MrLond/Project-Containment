@@ -2,7 +2,7 @@ extends "res://scripts/network.gd"
 
 func room(kind, zone = 0):
 	s.uid += 1
-	return {"id":s.uid,"kind":kind,"zone":zone,"level":1,"broken":false,"wear":0,"watch":false,"service":s.time,"scp":""}
+	return {"id":s.uid,"kind":kind,"zone":zone,"level":1,"broken":false,"wear":0,"service":s.time,"scp":""}
 
 func check(p: Vector2i, kind: String) -> String:
 	if p.y < top_floor:
@@ -69,7 +69,7 @@ func demolish(p) -> String:
 		return "Дождитесь остановки лифта"
 	if r.kind == "entry" or r.scp or blocked(p) or s.raiders or s.events:
 		return "Снос запрещён для входа, объекта, блокады и ЧС"
-	if r.kind == "control" and controls <= 1 and (s.locked or s.local or s.alert or s.siren):
+	if r.kind == "control" and controls <= 1 and (s.locked or s.alert or s.siren):
 		return "Снимите ограничения и тревогу"
 	for a in s.people:
 		if a.home == p:

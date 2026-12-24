@@ -41,7 +41,7 @@ static func request(m,id):
 	return ""
 
 static func eligible(m,d,p):
-	return p in m.s.rooms and not m.s.rooms[p].broken and not m.blocked(p) and not d.alarm(m,p) and p not in d.unsafe
+	return p in m.s.rooms and not m.s.rooms[p].broken and not m.blocked(p) and not m.s.alert and p not in d.unsafe
 
 static func start(m,d,id):
 	var s=m.s

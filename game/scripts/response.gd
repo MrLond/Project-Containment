@@ -8,12 +8,15 @@ static func command(m,key,zone=0):
 		return "Нет центра управления"
 	m.ops.dirty=true
 	match key:
-		"local":
-			if zone in s.local:
-				s.local.erase(zone)
+		"alert","breach","raid":
+			if key==s.alarm_mode:
+				set_alarm(m,"")
+			elif key=="breach" and not s.events:
+				return "Нет нарушений содержания"
+			elif key=="raid" and not s.raiders:
+				return "Нападение не обнаружено"
 			else:
-				s.local[zone]=true
-			m.ops.log_event(m,("Локальная тревога • " if zone in s.local else "Отбой • ")+m.ops.O.DEPTS[zone])
+				set_alarm(m,key)
 		"lock":
 			if zone not in s.locked:
 				for p in m.cells:
@@ -27,10 +30,8 @@ static func command(m,key,zone=0):
 				s.locked[zone] = true
 			m.routes.clear()
 			m.account()
-		"alert","siren":
-			s[key] = not s[key]
-			if key=="alert":
-				m.ops.log_event(m,"Общая тревога" if s.alert else "Отбой общей тревоги")
+		"siren":
+			s.siren=not s.siren
 		"call":
 			if s.eta > 0 or s.stay > 0:
 				return "Отряд уже направлен"
@@ -38,7 +39,27 @@ static func command(m,key,zone=0):
 				return "Недостаточно средств"
 			s.cash -= m.C.CALL
 			s.eta = 10.0
+		_:
+			return "Неизвестная команда"
 	return ""
+
+static func set_alarm(m,mode):
+	var s=m.s
+	var names=m.ops.O.ALARMS
+	if s.alarm_mode:
+		m.ops.log_event(m,"Отбой • "+names[s.alarm_mode])
+	s.alarm_mode=mode
+	s.alert=mode!=""
+	m.ops.dirty=true
+	if mode:
+		m.ops.log_event(m,"Тревога • "+names[mode])
+
+static func review_alarm(m):
+	var s=m.s
+	if s.alarm_mode=="breach" and not s.events:
+		set_alarm(m,"raid" if s.raiders else "")
+	elif s.alarm_mode=="raid" and not s.raiders:
+		set_alarm(m,"breach" if s.events else "")
 
 static func train(m,i):
 	if m.s.training[i]>=3 or m.s.cash < m.C.TRAIN:
@@ -97,14 +118,29 @@ static func respond(m,a):
 	var armed = a.role in ["guard","mtf"]
 	var target
 	var nearest = INF
+	var intercept=false
 	for enemy in s.raiders:
 		if enemy.has("ride") or not armed or enemy.hp<=0 or enemy.get("approach",0)>0:
 			continue
 		var dist = a.pos.distance_to(enemy.pos)
-		if dist < nearest and reachable(m,a,enemy.pos):
+		var carrier=s.alarm_mode=="raid" and not enemy.get("loot","").is_empty()
+		if (carrier and not intercept or carrier==intercept and dist<nearest) and reachable(m,a,enemy.pos):
+			intercept=carrier
 			nearest = dist
 			target = enemy
+	# During an assault, intercept at the checkpoint even before first contact.
+	if armed and s.alarm_mode=="raid" and not target and s.raiders.any(func(unit): return unit.get("approach",0)>0) and reachable(m,a,Vector2i.ZERO):
+		a.working=false
+		a.wait=0
+		a.goal=Vector2i.ZERO
+		m.Work.travel(m,a,1.4)
+		return true
+	var prefer_scp=armed and s.alarm_mode=="breach"
+	if prefer_scp:
+		nearest=INF
 	for e in s.events.values():
+		if armed and s.alarm_mode=="raid" and target:
+			break
 		var behavior = m.C.OBJECTS[e.id][6]
 		if not armed and behavior != "cure" and not (behavior == "cake" and a.role == "d"):
 			continue

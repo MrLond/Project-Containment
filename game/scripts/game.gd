@@ -93,8 +93,10 @@ func set_speed(rate):
 
 func refresh():
 	var s = sim.s
-	incident.visible = not (s.events.is_empty() and s.raiders.is_empty() and not s.eta and not s.stay and not s.siren and not s.alert and not s.local)
-	var status = "ТРЕВОГА" if s.alert else "СИРЕНА" if s.siren else "Локальная тревога" if s.local else ""
+	incident.visible = not (s.events.is_empty() and s.raiders.is_empty() and not s.eta and not s.stay and not s.siren and not s.alert)
+	if page=="control":
+		refresh_alarms()
+	var status = "СИРЕНА" if s.siren else ""
 	if s.raiders:
 		var eta = s.raiders[0].get("approach",0.0)
 		status = "КПП   /   До штурма %d с" % ceili(eta) if eta>0 else "ШТУРМ"
@@ -110,6 +112,8 @@ func refresh():
 	if s.debt > 0 or s.loss>1:
 		incident.visible = true
 		status += "   " + ("Долг   %d с" % ceili(120-s.debt) if s.debt>0 else "Риск %d%%" % int(s.loss/1.2))
+	if s.alert:
+		status=sim.ops.O.ALARMS[s.alarm_mode].to_upper()+("   /   "+status if status else "")
 	incident.text = status
 	incident.reset_size()
 	clock_label.text = "   ДЕНЬ %02d    /    %02d:%02d" % [sim.day(),int(sim.s.time*24/60)%24,int(sim.s.time*24)%60]

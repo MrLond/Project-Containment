@@ -15,9 +15,15 @@ var dirty=true
 var roster_size=-1
 
 func init(m):
-	m.s.merge({"tasks":{},"local":{},"reports":[],"points":{},"study":{},"priority":"","auto":true,"audit":{},"escapes":0,"violations":0,"retry":0.0})
+	m.s.merge({"tasks":{},"alarm_mode":"alert" if m.s.alert else "","reports":[],"points":{},"study":{},"priority":"","auto":true,"audit":{},"escapes":0,"violations":0,"retry":0.0})
+	# Retire fixed guard assignments and department alarms from older saves.
+	m.s.erase("local")
+	for uid in m.s.tasks.keys():
+		if m.s.tasks[uid].type=="post":
+			m.s.tasks.erase(uid)
 	for r in m.s.rooms.values():
-		r.merge({"wear":2 if r.broken else 0,"service":m.s.time,"watch":false})
+		r.erase("watch")
+		r.merge({"wear":2 if r.broken else 0,"service":m.s.time})
 	dirty=true
 	used.clear()
 	unsafe.clear()
@@ -29,9 +35,6 @@ func init(m):
 func sector(m,p):
 	var r=m.s.rooms[p]
 	return r.get("dept","contain" if r.zone else O.TYPES.get(r.kind,"admin"))
-
-func alarm(m,p):
-	return m.s.alert or m.s.local.has(sector(m,p))
 
 func maximum(m,a):
 	return m.C.STAFF[a.role][4]+(30*m.s.training[1] if a.role=="guard" else 0)
@@ -148,8 +151,6 @@ func execute(m,a):
 	if a.hp<=0:
 		return false
 	var j=m.s.tasks.get(a.id)
-	if j!=null and j.type=="post" and (a.pos in unsafe or a.next in unsafe):
-		return false
 	if j==null:
 		return false
 	a.shot=maxf(0,a.shot-m.STEP)

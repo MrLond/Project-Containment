@@ -18,11 +18,10 @@ func fixture():
 
 func _initialize():
 	var m=fixture()
-	var watch=m.s.rooms[Vector2i(-1,0)]
-	watch.watch=true
+	assert(not m.staff("guard",false))
 	m.advance(3)
 	assert(not m.s.study and "Охрана" in m.s.delay)
-	watch.watch=false
+	assert(not m.staff("guard"))
 	m.advance(21)
 	assert(m.s.study and m.s.study.stage==3)
 	var t=m.s.study

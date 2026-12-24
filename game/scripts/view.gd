@@ -192,14 +192,12 @@ func _draw():
 			if p in s.rooms:
 				var r=s.rooms[p]
 				halo(p,base)
-				var alarm=s.siren or sim.ops.alarm(sim,p) or p in hazards or r.zone in zones
+				var alarm=s.siren or s.alert or p in hazards or r.zone in zones
 				var id=r.scp if not r.scp in s.stolen else ""
 				var key=id if id else r.kind
 				draw_texture(art.frames[key][r.id%2+int(alarm)*2],base)
 				if id:
 					machine(base,id,id in s.events or (id=="914" and p in busy),id in s.events)
-				if r.watch:
-					draw_rect(Rect2(base+Vector2(14,13),Vector2(7,4)),Color("e9d6a4"))
 				if r.get("isolated",false):
 					draw_rect(Rect2(base+Vector2(44,35),Vector2(51,3)),Color("cf8842"))
 				if r.kind=="gate":

@@ -10,7 +10,6 @@ func _initialize():
 		assert(not m.staff("science"))
 	for role in ["d","engineer","doctor","mtf"]:
 		assert(not m.staff(role))
-	m.s.rooms[Vector2i(-1,0)].watch=true
 	assert(not m.Response.command(m,"alert"))
 	m.advance(13)
 	var targets={}

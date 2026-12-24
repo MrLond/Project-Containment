@@ -7,7 +7,7 @@ const Save = preload("res://scripts/save.gd")
 const Inspect=preload("res://scripts/inspection.gd")
 var live: Label
 var person_id=0
-const TITLES = {"person":"Сотрудник","research":"Исследования","journal":"Сводка","dept":"Сектор","alarms":"Тревоги","build":"Стройка","modules":"Модули","staff":"Персонал","scp":"Архив SCP","finance":"Финансы","control":"Управление","system":"Дирекция","start":"УЗЕЛ 07   /   Архив","new":"Новая партия","room":"Модуль","place":"Установка","remove":"Снос","end":"Связь потеряна","card":"Досье объекта","dev":"Отладка","credits":"Источники"}
+const TITLES = {"person":"Сотрудник","research":"Исследования","journal":"Сводка","dept":"Сектор","build":"Стройка","modules":"Модули","staff":"Персонал","scp":"Архив SCP","finance":"Финансы","control":"Управление","system":"Дирекция","start":"УЗЕЛ 07   /   Архив","new":"Новая партия","room":"Модуль","place":"Установка","remove":"Снос","end":"Связь потеряна","card":"Досье объекта","dev":"Отладка","credits":"Источники"}
 var sim = preload("res://scripts/sim.gd").new()
 var view = preload("res://scripts/view.gd").new()
 var hud := Control.new()
@@ -200,7 +200,18 @@ func toggle_field(key):
 	sim.ops.dirty=true
 	open_menu("room")
 
+var alarm_buttons={}
+
+func refresh_alarms():
+	var s=sim.s
+	for code in alarm_buttons:
+		var b=alarm_buttons[code]
+		var active=s.alarm_mode==code
+		b.text=("Отбой • " if active else "")+sim.ops.O.ALARMS[code]
+		b.disabled=not active and ((code=="breach" and not s.events) or (code=="raid" and not s.raiders))
+
 func content(key):
+	alarm_buttons.clear()
 	var s = sim.s
 	match key:
 		"person","journal":
@@ -208,9 +219,6 @@ func content(key):
 		"dept":
 			for k in sim.ops.O.DEPTS:
 				action(sim.ops.O.DEPTS[k],set_dept.bind(k))
-		"alarms":
-			for k in sim.ops.O.DEPTS:
-				action(("Отбой • " if k in s.local else "Тревога • ")+sim.ops.O.DEPTS[k],command.bind("local",k))
 		"research":
 			live=note(live_text(),GOLD)
 			action("Автовыбор   "+("ВКЛ" if s.auto else "ВЫКЛ"),func(): s.auto=not s.auto; s.priority=""; open_menu("research"))
@@ -222,7 +230,7 @@ func content(key):
 				note(report)
 		"start","system":
 			if key == "start":
-				note("PROJECT CONTAINMENT   /   06",GOLD)
+				note("PROJECT CONTAINMENT   /   07",GOLD)
 				action("Продолжить",start.bind(false))
 			else:
 				action("Сохранить",func(): call("save_game"))
@@ -328,9 +336,11 @@ func content(key):
 				note("Для ручного реагирования постройте центр управления. Охрана действует автоматически.")
 			else:
 				action("Световая сирена   "+("ВКЛ" if s.siren else "ВЫКЛ"),command.bind("siren"))
-				action("Тревога   "+("ВКЛ" if s.alert else "ВЫКЛ"),command.bind("alert"),RED)
+				for code in sim.ops.O.ALARMS:
+					alarm_buttons[code]=action(sim.ops.O.ALARMS[code],command.bind(code),RED)
+				refresh_alarms()
 				action("Вызвать МОГ  •  "+money(C.CALL),command.bind("call"))
-				action("Локальные тревоги",open_menu.bind("alarms"))
+				note("Побег SCP — вернуть объект под контроль. Нападение — защитить КПП и перехватить похитителя. Спецтревоги доступны при угрозе и снимаются автоматически.")
 				note("Эпсилон-11 «Девятихвостая лиса»\nПрибытие через 10 с, смена 65 с.")
 				var zones = []
 				for p in sim.cells:
@@ -373,7 +383,6 @@ func room_info():
 					order_line(id)
 	live=note(live_text())
 	action("Изменить сектор",open_menu.bind("dept"))
-	action("Убрать пост" if r.watch else "Поставить охрану",toggle_field.bind("watch"))
 	if r.kind=="shelter" and not r.broken:
 		action("Разгерметизировать" if r.get("isolated",false) else "Изолировать",toggle_field.bind("isolated"))
 	for a in sim.s.people:

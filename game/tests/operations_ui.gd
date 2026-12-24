@@ -49,7 +49,7 @@ func run():
 	v.finger(0,screen,false)
 	assert(game.page=="person" and game.person_id==a.id)
 	await capture("Doctor")
-	for key in ["alarms","dept"]:
+	for key in ["control","dept"]:
 		game.open_menu(key)
 		await capture(key)
 	print("PASS operations UI")

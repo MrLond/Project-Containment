@@ -72,6 +72,7 @@ func tick():
 	Response.dispatch(self)
 	Raid.tick(self)
 	Inc.tick(self)
+	Response.review_alarm(self)
 	ops.tick(self)
 	var assigned=s.tasks
 	for a in s.people:

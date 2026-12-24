@@ -1,6 +1,6 @@
 extends RefCounted
 
-const VERSION = 3
+const VERSION = 4
 
 static func read(path: String):
 	if not FileAccess.file_exists(path):
@@ -8,7 +8,7 @@ static func read(path: String):
 	var f = FileAccess.open(path,FileAccess.READ)
 	if not f or f.get_length() < 40 or f.get_length() > 16000000:
 		return null
-	if f.get_32() not in [1,2,VERSION]:
+	if f.get_32() not in [1,2,3,VERSION]:
 		return null
 	var digest = f.get_buffer(32)
 	var data = f.get_buffer(f.get_length()-36)

@@ -35,12 +35,12 @@ func _initialize():
 	assert(not m.s.study and m.s.failed==1)
 	m.advance(30)
 	assert(not m.s.rooms[Vector2i(-2,0)].broken)
-	assert(not m.Response.command(m,"local","lab"))
+	assert(not m.Response.command(m,"alert"))
 	m.advance(16)
 	for a in m.s.people:
 		if a.role=="science":
 			assert(m.s.rooms[a.pos].kind=="shelter")
-	assert(not m.Response.command(m,"local","lab"))
+	assert(not m.Response.command(m,"alert"))
 	for i in 4:
 		assert(not m.staff("guard"))
 	m.advance(650)

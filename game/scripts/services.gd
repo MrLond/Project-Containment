@@ -40,7 +40,7 @@ static func patients(m,d):
 		var bed=m.NONE
 		var dist=INF
 		for p in d.facilities.get("clinic",[]):
-			if d.used.get(p,0)>=m.capacity(m.s.rooms[p]) or d.alarm(m,p):
+			if d.used.get(p,0)>=m.capacity(m.s.rooms[p]) or m.s.alert:
 				continue
 			if p.distance_squared_to(a.pos)<dist and d.reachable(m,a.pos,p):
 				bed=p

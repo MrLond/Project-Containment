@@ -10,7 +10,7 @@ static func refuge(m,d,a,bunker=true):
 		if bunker:
 			if d.used.get(p,0)>=m.capacity(r) or r.get("isolated",false) and p!=a.pos:
 				continue
-		elif r.kind in ["shelter","block","gate","entry"] or r.zone or r.broken or d.sector(m,p) in m.s.local:
+		elif r.kind in ["shelter","block","gate","entry"] or r.zone or r.broken:
 			continue
 		var cost=a.pos.distance_squared_to(p)
 		if cost<dist and d.reachable(m,a.pos,p):
@@ -24,30 +24,21 @@ static func refuge(m,d,a,bunker=true):
 
 static func plan(m,d):
 	var s=m.s
-	for p in m.cells:
-		var r=s.rooms[p]
-		if r.watch and not r.broken and p not in d.unsafe:
-			var g=d.pick(m,"guard",p)
-			if g:
-				d.assign(g,"post",p,"Охрана поста",r.id)
 	var evac=[]
 	for a in d.civilians:
-		var urgent=d.alarm(m,a.pos) or d.alarm(m,a.home) or a.pos in d.unsafe or a.next in d.unsafe
+		var urgent=s.alert or a.pos in d.unsafe or a.next in d.unsafe
 		if a.role=="d":
 			if urgent or m.s.rooms[a.home].broken or (a.get("returning",false) and not s.study):
 				prisoner(m,d,a)
 			continue
 		if a.role in ["doctor","engineer"] and not s.alert and a.pos not in d.unsafe and a.next not in d.unsafe:
 			continue
-		if urgent or (s.local and a.get("evacuating",false)):
+		if urgent:
 			evac.append(a)
-		else:
-			a.evacuating=false
 	evac.sort_custom(func(a,b):return a.hp/d.maximum(m,a)<b.hp/d.maximum(m,b))
 	for a in evac:
 		if a.id in d.jobs:
 			continue
-		a.evacuating=true
 		var p=refuge(m,d,a)
 		var fallback=p==m.NONE or s.rooms[p].kind!="shelter"
 		if p==m.NONE:

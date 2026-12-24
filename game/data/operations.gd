@@ -20,7 +20,8 @@ const DOOR_TIME=0.3
 const EXIT_TIME=1.0
 const BOARD_TIME=0.6
 const LOG_SIZE=60
-const PRIORITY={"rescue":100,"escort":90,"evac":85,"post":80,"care":75,"patient":75,"repair":65,"test":50,"return":40,"wait":10}
+const ALARMS={"alert":"Общая тревога","breach":"Побег SCP","raid":"Нападение на базу"}
+const PRIORITY={"rescue":100,"escort":90,"evac":85,"care":75,"patient":75,"repair":65,"test":50,"return":40,"wait":10}
 
 # Scientists, guards, class D, equipment room, remote, prep, run, record, points, injury risk, minimum chamber level, result.
 const PROTOCOLS={
