@@ -1,14 +1,14 @@
 extends Control
 
-const ICE := Color("71e4df")
-const RED := Color("ff776b")
-const GOLD := Color("ffcd75")
-const INK := Color("101f2d")
+const ICE := Color("e4e2d5")
+const RED := Color("ff8977")
+const GOLD := Color("dbbd80")
+const INK := Color("202322")
 
-func surface(color: Color, edge = Color("304454")) -> StyleBoxFlat:
+func surface(color: Color, edge = Color("545650")) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = color
-	style.set_corner_radius_all(5)
+	style.set_corner_radius_all(1)
 	style.set_border_width_all(1)
 	style.border_color = edge
 	style.content_margin_left = 9
@@ -24,7 +24,7 @@ func bar(parent, rect: Rect2) -> HBoxContainer:
 	panel.add_theme_stylebox_override("panel",surface(INK))
 	parent.add_child(panel)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation",6)
+	row.add_theme_constant_override("separation",3)
 	panel.add_child(row)
 	place(panel,rect)
 	return row
@@ -45,8 +45,9 @@ func button(parent, caption: String, action: Callable, accent = ICE, fill = true
 	btn.custom_minimum_size = Vector2(54,52)
 	btn.add_theme_font_size_override("font_size",17)
 	btn.add_theme_color_override("font_color",accent)
+	btn.add_theme_color_override("font_hover_color",Color("fff9e6"))
 	for state in ["normal","hover","pressed","disabled"]:
-		btn.add_theme_stylebox_override(state,surface(Color("1d3242") if state in ["normal","disabled"] else Color("385265")))
+		btn.add_theme_stylebox_override(state,surface(Color("303331") if state in ["normal","disabled"] else Color("505349")))
 	btn.focus_mode = FOCUS_NONE
 	if fill:
 		btn.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -60,4 +61,4 @@ func safe_rect() -> Rect2:
 		var area := Rect2(DisplayServer.get_display_safe_area())
 		if area.has_area():
 			rect = rect.intersection(get_viewport().get_screen_transform().affine_inverse()*area)
-	return rect.grow(-8)
+	return rect.grow(-4)

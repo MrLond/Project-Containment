@@ -138,4 +138,5 @@ static func upkeep(m):
 			if s.cash>=cost:
 				s.cash -= cost
 				r.broken = false
+				m.repaired.emit(p)
 				break

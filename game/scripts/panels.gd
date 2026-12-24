@@ -1,6 +1,8 @@
 extends "res://scripts/ui.gd"
 
 const C = preload("res://data/config.gd")
+const Files = preload("res://data/records.gd")
+var tabs := {}
 const Save = preload("res://scripts/save.gd")
 const TITLES = {"build":"Стройка","modules":"Модули","staff":"Персонал","scp":"Архив SCP","finance":"Финансы","control":"Управление","system":"Дирекция","start":"УЗЕЛ 07   /   Архив","new":"Новая партия","room":"Модуль","place":"Установка","remove":"Снос","end":"Связь потеряна","card":"Досье объекта","dev":"Отладка","credits":"Источники"}
 var sim = preload("res://scripts/sim.gd").new()
@@ -20,6 +22,7 @@ var testing := false
 var previous := ""
 var selected_event := 0
 var metrics: Label
+var footer: VBoxContainer
 var finance_text: Label
 var cutoff_text: Label
 
@@ -32,7 +35,7 @@ func message(text):
 	toast.visible = true
 	until = Time.get_ticks_msec()+4300
 
-func note(text, tint = Color("cad7e4"), font_size = 16):
+func note(text, tint = Color("d3d4ca"), font_size = 16):
 	var l = label(list,text,tint,font_size)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size.x = 280
@@ -61,10 +64,15 @@ func close():
 
 func open_menu(key):
 	if page in ["start","end","new"] and key != page and key != "new":
+		if key in tabs:
+			tabs[key].set_pressed_no_signal(false)
 		return
 	if key == "dev" and not OS.is_debug_build():
 		return
 	page = key
+	var selected = {"modules":"build","place":"build","card":"scp"}.get(key,key)
+	for tab in tabs:
+		tabs[tab].set_pressed_no_signal(tab==selected)
 	if key != "":
 		toast.text = ""
 		toast.visible = false
@@ -72,26 +80,28 @@ func open_menu(key):
 		panel.get_parent().remove_child(panel)
 		panel.queue_free()
 	panel = null
+	view.building = page in ["build","modules","place"]
 	view.ghost = mode if page == "place" else ""
 	view.preview = null
 	view.queue_redraw()
 	if page == "":
 		return
 	panel = PanelContainer.new()
-	panel.add_theme_stylebox_override("panel",surface(INK))
+	var paper=key=="card"
+	panel.add_theme_stylebox_override("panel",surface(Color("e0d9c3"),Color("aca68f")) if paper else surface(INK))
 	hud.add_child(panel)
 	var area = safe_rect()
 	var modal = key in ["start","end","new"]
-	var width = 412 if modal else 360
-	var height = area.size.y-140
-	place(panel,Rect2(Vector2(area.get_center().x-width/2.0 if modal else area.end.x-width,area.position.y+69),Vector2(width,height)))
+	var width = 412 if modal or paper else 364
+	var height = area.size.y-120
+	place(panel,Rect2(Vector2(area.get_center().x-width/2.0 if modal else area.end.x-width,area.position.y+60),Vector2(width,height)))
 	var col = VBoxContainer.new()
 	panel.add_child(col)
 	var head = HBoxContainer.new()
 	col.add_child(head)
-	label(head,TITLES[page],ICE,20,true)
+	label(head,"ФОНД SCP     /     ДОПУСК  3" if paper else TITLES[page].to_upper(),INK if paper else GOLD,16 if paper else 18,true)
 	if not modal:
-		button(head,"×",close,RED,false)
+		button(head,"‹" if paper else "×",open_menu.bind("scp") if paper else close,ICE,false)
 	scroll = ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = SIZE_EXPAND_FILL
@@ -100,6 +110,7 @@ func open_menu(key):
 	list.add_theme_constant_override("separation",7)
 	list.size_flags_horizontal = SIZE_EXPAND_FILL
 	scroll.add_child(list)
+	footer=col
 	content(key)
 
 func select_cell(cell):
@@ -131,6 +142,7 @@ func start(fresh):
 		return
 	page = ""
 	open_menu("end" if sim.s.end else "")
+	view.reset_fx()
 	view.focus_at(Vector2i.ZERO)
 	if not testing and not Save.write(sim.s):
 		message("Ошибка записи")
@@ -167,7 +179,7 @@ func content(key):
 	match key:
 		"start","system":
 			if key == "start":
-				note("PROJECT CONTAINMENT   /   01",GOLD)
+				note("PROJECT CONTAINMENT   /   03",GOLD)
 				action("Продолжить",start.bind(false))
 			else:
 				action("Сохранить",func(): call("save_game"))
@@ -206,6 +218,7 @@ func content(key):
 				var picture = "control" if group=="admin" else group
 				var btn = action(C.SECTIONS[group],show_section.bind(group),view.art.accent(group))
 				btn.icon = view.art.tiles[picture]
+				btn.add_theme_constant_override("icon_max_width",86)
 				btn.custom_minimum_size.y = 62
 				btn.add_theme_font_size_override("font_size",19)
 				btn.add_theme_constant_override("h_separation",16)
@@ -254,23 +267,13 @@ func content(key):
 		"scp":
 			for id in C.OBJECTS:
 				var p = sim.locate(id)
-				action("SCP-%s    %s    %s" % [id,C.OBJECTS[id][0].to_upper(),"◆" if p != sim.NONE else money(C.OBJECTS[id][2])],card.bind(id))
+				var line=action("  SCP-%s       %-7s     %s" % [id,C.OBJECTS[id][0].to_upper(),"НА БАЗЕ" if p != sim.NONE else money(C.OBJECTS[id][2])],card.bind(id),view.art.accent(C.OBJECTS[id][0]))
+				line.alignment=HORIZONTAL_ALIGNMENT_LEFT
+				line.icon=view.art.tiles[id]
+				line.add_theme_constant_override("icon_max_width",57)
+				line.add_theme_font_size_override("font_size",15)
 		"card":
-			var d = C.OBJECTS[subject]
-			var p = sim.locate(subject)
-			note("SCP-"+subject+"    /    "+d[0].to_upper(),GOLD,20)
-			note(d[1],Color.WHITE,18)
-			note(d[8])
-			if subject in s.events:
-				note("Нарушение содержания",RED)
-			elif subject in s.stolen:
-				note("У нападающих",RED)
-			note("Фонд +$%d   •   камера −$%d / день" % [d[3],C.ROOMS[d[0]][2]])
-			if p == sim.NONE:
-				action("Получить   "+money(d[2]),func(): done(sim.acquire(subject),"scp"))
-			else:
-				note("Риск за проверку   %.1f%%" % (100*sim.Inc.risk(sim,subject)))
-				action("К камере",func(): view.focus_at(p); close())
+			dossier()
 		"finance":
 			finance_text = note("",Color.WHITE,18)
 			cutoff_text = note("",GOLD)
@@ -390,3 +393,37 @@ func dev_breach(id):
 func dev_raid():
 	if OS.is_debug_build():
 		done(sim.Raid.launch(sim),"dev")
+
+func dossier():
+	var record=Files.RECORDS[subject]
+	var data=C.OBJECTS[subject]
+	var p=sim.locate(subject)
+	var first=row()
+	label(first,"SCP-"+subject,INK,26,true)
+	var stamp=label(first,"  "+data[0].to_upper()+"  ",Color.WHITE,16)
+	var oxblood=Color("86382b")
+	stamp.add_theme_color_override("font_color",oxblood)
+	var border=surface(Color.TRANSPARENT,oxblood)
+	border.set_border_width_all(2)
+	stamp.add_theme_stylebox_override("normal",border)
+	note(record[0],INK,17)
+	var rule=ColorRect.new()
+	rule.color=Color("6b675a")
+	rule.custom_minimum_size.y=1
+	list.add_child(rule)
+	note("ОПИСАНИЕ",oxblood,14)
+	note(record[1],INK,16)
+	note("ОСОБЫЕ УСЛОВИЯ СОДЕРЖАНИЯ",oxblood,14)
+	note(record[2],INK,16)
+	note("ИНСТРУКЦИЯ ДИРЕКТОРУ",oxblood,14)
+	note(record[3],INK,16)
+	note("Фонд +$%d    /    камера −$%d за сутки"%[data[3],C.ROOMS[data[0]][2]],INK,15)
+	if subject in sim.s.events:
+		note("НАРУШЕНИЕ СОДЕРЖАНИЯ",oxblood)
+	elif subject in sim.s.stolen:
+		note("У НАПАДАЮЩИХ",oxblood)
+	if p==sim.NONE:
+		button(footer,"Получить   "+money(data[2]),func(): done(sim.acquire(subject),"scp"))
+	else:
+		note("Риск за проверку   %.1f%%"%(100*sim.Inc.risk(sim,subject)),INK)
+		button(footer,"К камере   /   №%03d"%sim.s.rooms[p].id,func(): view.focus_at(p); close())

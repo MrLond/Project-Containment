@@ -1,16 +1,11 @@
-extends Control
+extends "res://scripts/surface.gd"
 
 signal tapped(cell: Vector2i)
-const TILE := Vector2(80, 44)
-var art = preload("res://scripts/art.gd").new()
-var debug_routes = false
-var sim
-var sky = preload("res://scripts/surface.gd").new()
 var center := Vector2(0,-18)
-var zoom := 2.45
 var touches := {}
 var origin := Vector2.ZERO
 var moved := false
+var building := false
 var ghost = ""
 var preview = null
 var valid := false
@@ -87,120 +82,135 @@ func _gui_input(event):
 		elif event is InputEventMouseMotion:
 			drag(-1,event.position)
 
+
+func visible_at(p,a,b):
+	return p.x>=a.x-1 and p.x<=b.x+1 and p.y>=a.y-1 and p.y<=b.y+1
+
+func halo(p,base):
+	var rooms=sim.s.rooms
+	if not rooms.has(p+Vector2i.DOWN):
+		draw_rect(Rect2(base+Vector2(-4,77),Vector2(148,7)),Color("1111109a"))
+		draw_rect(Rect2(base+Vector2(-3,77),Vector2(146,3)),Color("484743"))
+		for i in [3,65,123]:
+			draw_rect(Rect2(base+Vector2(i,80),Vector2(14,3)),Color("343330"))
+	for dx in [-1,1]:
+		if not rooms.has(p+Vector2i(dx,0)):
+			var edge=base+Vector2(-6 if dx<0 else 140,0)
+			draw_rect(Rect2(edge+Vector2(4*dx,0),Vector2(8,78)),Color("181914a0"))
+			draw_rect(Rect2(edge,Vector2(6,80)),Color("43413d"))
+			draw_rect(Rect2(edge+Vector2(2,0),Vector2(2,73)),Color("262723"))
+			for j in [3,24,47,68]:
+				draw_rect(Rect2(edge+Vector2(0,j),Vector2(6,2)),Color("626058"))
+	if p.y>sim.top_floor and not rooms.has(p+Vector2i.UP):
+		draw_rect(Rect2(base-Vector2(1,6),Vector2(142,6)),Color("141617"))
+		draw_rect(Rect2(base-Vector2(0,6),Vector2(140,2)),Color("56524b"))
+
+func plaque(base,r,id):
+	var title = "SCP-"+id if id else sim.C.ROOMS[r.kind][0].to_upper()
+	var location=base+Vector2(0,75)
+	var ink=art.accent(sim.sector(r.kind))
+	if zoom>=1.55:
+		var tag=("%03d   "%r.id if zoom>=2.6 else "")+title
+		var sz=7 if zoom>=2.9 else 8
+		var w=ThemeDB.fallback_font.get_string_size(tag,HORIZONTAL_ALIGNMENT_LEFT,-1,sz).x
+		draw_rect(Rect2(location+Vector2(66-w/2,-7),Vector2(w+8,9)),Color("161919"))
+		draw_string(ThemeDB.fallback_font,location,tag,HORIZONTAL_ALIGNMENT_CENTER,140,sz,ink)
+	elif id and zoom>=0.95:
+		draw_rect(Rect2(location+Vector2(44,-8),Vector2(52,10)),Color("161919"))
+		draw_string(ThemeDB.fallback_font,location,title,HORIZONTAL_ALIGNMENT_CENTER,140,9,ink)
+	if r.level>1:
+		for i in r.level:
+			draw_rect(Rect2(base+Vector2(102+i*4,71),Vector2(2,3)),ink)
+
 func _draw():
 	if not sim:
 		return
-	draw_set_transform((size*0.5-center*zoom).round(),0,Vector2.ONE*zoom)
-	var road = (sim.top_floor-1)*TILE.y
-	if to_world(Vector2.ZERO).y < road+22:
-		draw_texture(sky.texture,Vector2(-sky.HALF,road-sky.SKY))
-		if sim.s.raiders or sim.s.alert:
-			var flash = Color("ff5348") if int(sim.s.time*4)%2 else Color("891f2e")
-			draw_rect(Rect2(-13,road-27,26,3),flash)
-		for enemy in sim.s.raiders:
-			if enemy.get("approach",0)>0:
-				var pos = Vector2(-enemy.approach*28,road).round()
-				var frame = 1+int(sim.s.time*6+enemy.id)%2
-				draw_texture_rect(art.sprites.raid[frame],Rect2(pos-Vector2(7,16),Vector2(14,16)),false)
-				draw_rect(Rect2(pos-Vector2(3,21),Vector2(6,2)),Color("ff6856"))
-				draw_rect(Rect2(pos-Vector2(1,19),Vector2(2,2)),Color("ff6856"))
-	var a := Vector2i((to_world(Vector2.ZERO)/TILE).round()).max(Vector2i(-sim.LIMIT.x,sim.top_floor))
-	var b := Vector2i((to_world(size)/TILE).round()).min(Vector2i(sim.LIMIT.x,sim.bottom_floor))
+	draw_set_transform((size*0.5-center*zoom).round(),0,Vector2.ONE*zoom/PX)
+	var a=Vector2i((to_world(Vector2.ZERO)/TILE).round()).max(Vector2i(-sim.LIMIT.x,sim.top_floor))
+	var b=Vector2i((to_world(size)/TILE).round()).min(Vector2i(sim.LIMIT.x,sim.bottom_floor))
+	landscape()
+	effects=0
+	occupied.clear()
+	moving.clear()
+	busy.clear()
+	var s=sim.s
+	for unit in s.people:
+		if unit.hp>0:
+			if unit.working:
+				busy[unit.pos]=true
+			if unit.pos.y!=unit.next.y:
+				lifted(unit)
+	for unit in s.raiders:
+		if unit.pos.y!=unit.next.y:
+			lifted(unit)
+	var zones={}
+	var hazards={}
+	for e in s.events.values():
+		zones[s.rooms[e.home].zone]=true
+		hazards[e.pos]=true
+		for p in e.spread:
+			hazards[p]=true
+	var lifts=[]
 	for x in range(a.x,b.x+1):
 		for y in range(a.y,b.y+1):
-			var p := Vector2i(x,y)
-			var box := Rect2(Vector2(p)*TILE-TILE/2,TILE)
-			draw_texture_rect(art.stones[posmod(x*31+y*11+x*y,8)],box,false)
-			if p in sim.s.rooms:
-				var r = sim.s.rooms[p]
-				if not sim.s.rooms.has(p+Vector2i.UP):
-					var stripe = art.accent(sim.sector(r.kind))
-					draw_rect(Rect2(box.position-Vector2(0,3),Vector2(80,3)),Color("1c3041"))
-					for i in 4:
-						draw_rect(Rect2(box.position+Vector2(4+i*20,-4),Vector2(13,2)),Color("3c5061"))
-					if zoom>=1.15:
-						var title = ("SCP-"+r.scp if r.scp else sim.C.ROOMS[r.kind][0].to_upper())
-						draw_set_transform(((box.position+Vector2(0,-6)-center)*zoom+size*0.5).round(),0,Vector2.ONE*zoom/4)
-						draw_string(ThemeDB.fallback_font,Vector2.ZERO,title,HORIZONTAL_ALIGNMENT_CENTER,320,24,stripe)
-						draw_set_transform((size*0.5-center*zoom).round(),0,Vector2.ONE*zoom)
-				draw_texture_rect(art.tiles[r.kind],box,false)
-				if r.scp and r.scp not in sim.s.events and r.scp not in sim.s.stolen:
-					item(r.scp,box.position+Vector2(40,33))
-				if sim.blocked(p):
-					draw_rect(box.grow(-1),Color("ffb64d"),false,1)
-				if r.kind == "gate":
-					for q in sim.links[p]:
-						if sim.blocked(q):
-							draw_rect(Rect2(box.position+Vector2(24,12),Vector2(30,25)),Color("a53042"))
+			var p=Vector2i(x,y)
+			var base=Vector2(p)*UNIT-Vector2(70,38)
+			var box=Rect2(base,UNIT)
+			if p in s.rooms:
+				var r=s.rooms[p]
+				halo(p,base)
+				var alarm=s.siren or s.alert or p in hazards or r.zone in zones
+				var id=r.scp if not r.scp in s.stolen else ""
+				var key=id if id else r.kind
+				draw_texture(art.frames[key][r.id%2+int(alarm)*2],base)
+				if id:
+					machine(base,id,id in s.events or (id=="914" and p in busy),id in s.events)
+				if r.kind=="gate":
+					sealed(p,base)
+				if r.kind=="lift":
+					lifts.append(p)
+				if alarm and int(s.time*4)%2==0:
+					for dx in [6,128]:
+						draw_rect(Rect2(base+Vector2(dx,13),Vector2(6,3)),Color("ffb378"))
+						draw_rect(Rect2(base+Vector2(dx-5,10),Vector2(16,10)),Color("ff60242d"))
 				if r.broken:
-					draw_string(ThemeDB.fallback_font,box.position+Vector2(7,22),"!",0,12,11,Color("ff5548"))
-				var alarm = sim.s.siren or sim.s.alert
-				for e in sim.s.events.values():
-					if e.pos == p or (r.zone and r.zone == sim.s.rooms[e.home].zone) or p in e.spread:
-						alarm = true
-				if alarm:
-					draw_rect(box,Color(1,0.12,0.08,0.15+0.12*sin(sim.s.time*6)))
-					draw_rect(Rect2(box.position+Vector2(30,4),Vector2(20,2)),Color("ff463f"))
-				for i in r.level:
-					draw_rect(Rect2(box.position+Vector2(67-i*4,40),Vector2(3,1)),Color("cbe9ff"))
-			if preview == p:
-				if ghost and not p in sim.s.rooms:
-					draw_texture_rect(art.tiles[ghost],box,false,Color(1,1,1,0.65))
-				draw_rect(box.grow(-1),Color("46ecc5") if valid else Color("ff6255"),false,2)
-	for e in sim.s.events.values():
-		if e.id == "871":
+					damage(base,r)
+				plaque(base,r,id)
+			elif building:
+				draw_rect(box.grow(-1),Color("cccab43f"),false,1)
+				draw_rect(Rect2(base-Vector2(1,1),Vector2(3,3)),Color("bcb7a3a0"))
+			if preview==p:
+				if ghost and not p in s.rooms:
+					draw_texture(art.tiles[ghost],base,Color(1,1,1,0.65))
+				draw_rect(box.grow(-1),Color("b2d994") if valid else Color("ef715e"),false,2)
+	for p in lifts:
+		cabin(p,Vector2(p)*UNIT-Vector2(70,38))
+	for e in s.events.values():
+		if e.id=="871":
 			for p in e.spread:
-				item(e.id,Vector2(p)*TILE+Vector2(0,14))
-		var pos = Vector2(e.pos)*TILE+Vector2(0,8)
-		if e.id == "018":
-			pos = Vector2(e.prev if e.prev != sim.NONE else e.pos).lerp(Vector2(e.pos),clampf(1-e.delay,0,1))*TILE+Vector2(0,8-absf(sin(e.age*8))*16)
-		item(e.id,pos)
-		draw_rect(Rect2(pos-Vector2(12,21),Vector2(24*minf(1,e.amount/sim.C.OBJECTS[e.id][7]),2)),Color("ff7862"))
-	for enemy in sim.s.raiders:
-		if enemy.get("approach",0)>0:
+				if visible_at(p,a,b):
+					item(e.id,Vector2(p)*UNIT+Vector2(-22,26))
+					item(e.id,Vector2(p)*UNIT+Vector2(11,26))
+		if not visible_at(e.pos,a,b):
 			continue
-		person(enemy)
-		if enemy.loot:
-			item(enemy.loot,Vector2(enemy.pos)*TILE+Vector2(0,-2))
-	for actor in sim.s.people:
-		if actor.hp > 0 and contains(actor.pos,a,b):
-			person(actor)
-
-func contains(p,a,b):
-	return p.x >= a.x-1 and p.y >= a.y-1 and p.x <= b.x+1 and p.y <= b.y+1
-
-func item(id, foot):
-	var texture = art.sprites[id]
-	var extent = {"500":Vector2(8,8),"914":Vector2(21,18),"018":Vector2(7,7),"012":Vector2(8,11),"871":Vector2(11,10)}[id]
-	draw_texture_rect(texture,Rect2(foot-Vector2(extent.x*0.5,extent.y),extent),false)
-
-func person(actor):
-	var start = Vector2(actor.pos)*TILE
-	var point = start.lerp(Vector2(actor.next)*TILE,actor.progress)+Vector2((actor.id*17)%47-23,15)
-	var frame = 0
-	if actor.progress > 0:
-		frame = 1+int(sim.s.time*6)%2
-	elif actor.working and int(sim.s.time*3)%2:
-		frame = 3
-	var rect = Rect2(point.round()-Vector2(7,16),Vector2(14,16))
-	if actor.facing < 0:
-		rect.size.x = -14
-	draw_texture_rect(art.sprites[actor.role][frame],rect,false)
-	var max_hp = sim.C.STAFF[actor.role][4] + (30*sim.s.training[1] if actor.role == "guard" else 0) if actor.role != "raid" else 42+mini(32,sim.day()*2)
-	if actor.hp < max_hp:
-		draw_rect(Rect2(point-Vector2(6,20),Vector2(12,1)),Color("6b3539"))
-		draw_rect(Rect2(point-Vector2(6,20),Vector2(12*maxf(0,actor.hp/max_hp),1)),Color("75ebae"))
-	if actor.working:
-		draw_rect(Rect2(point-Vector2(2,19),Vector2(4,1)),Color("77ffde"))
-	if actor.shot > 0:
-		draw_rect(Rect2(point+Vector2(7*actor.facing-2,-9),Vector2(5,2)),Color("ffe881"))
-	if debug_routes:
-		var p = actor.pos
-		for i in 32:
-			if p == actor.goal:
-				break
-			var q = sim.step(p,actor.goal,actor.role=="mtf")
-			if q == sim.NONE:
-				break
-			draw_line(Vector2(p)*TILE,Vector2(q)*TILE,Color("76ffca"),0.5)
-			p = q
+		var pos=Vector2(e.pos)*UNIT+Vector2(0,12)
+		if e.id=="018":
+			var duration=maxf(0.35,1.1-e.age*0.02)
+			pos=Vector2(e.prev if e.prev!=sim.NONE else e.pos).lerp(Vector2(e.pos),clampf(1-e.delay/duration,0,1))*UNIT+Vector2(0,20-absf(sin(e.age*8))*31)
+			item(e.id,pos)
+		elif e.id=="500":
+			item(e.id,pos+Vector2(22,14))
+		var bar=Vector2(e.pos)*UNIT-Vector2(22,34)
+		draw_rect(Rect2(bar,Vector2(44,3)),Color("3b2020"))
+		draw_rect(Rect2(bar,Vector2(44*clampf(e.amount/sim.C.OBJECTS[e.id][7],0,1),3)),Color("ed6849"))
+	for enemy in s.raiders:
+		if enemy.get("approach",0)<=0 and visible_at(enemy.pos,a,b):
+			actor(enemy)
+	for unit in s.people:
+		if unit.hp>0 and visible_at(unit.pos,a,b):
+			actor(unit)
+	for p in jobs.keys():
+		if s.time>=jobs[p] or p not in s.rooms:
+			jobs.erase(p)
+		elif visible_at(p,a,b):
+			sprite("tech",0,10+int(s.time*5)%2,Vector2(p)*UNIT+Vector2(28,26))

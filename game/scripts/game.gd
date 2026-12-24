@@ -13,6 +13,7 @@ func _ready():
 	TranslationServer.set_locale("ru")
 	sim.notice.connect(message)
 	view.sim = sim
+	sim.repaired.connect(view.repair)
 	add_child(view)
 	view.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	view.tapped.connect(select_cell)
@@ -33,29 +34,52 @@ func layout():
 		hud.remove_child(node)
 		node.queue_free()
 	var area = safe_rect()
-	var top = bar(hud, Rect2(area.position,Vector2(area.size.x,60)))
-	button(top,"УЗЕЛ  07",open_menu.bind("system"),ICE,false)
+	var top = bar(hud, Rect2(area.position,Vector2(area.size.x,54)))
+	var badge=button(top,"УЗЕЛ 07",open_menu.bind("system"),ICE,false)
+	badge.icon=preload("res://assets/seal.svg")
+	badge.add_theme_constant_override("h_separation",9)
+	badge.add_theme_stylebox_override("normal",surface(INK,INK))
 	clock_label = label(top,"",Color.WHITE,17,true)
 	money_label = label(top,"",GOLD,20,true)
 	flow = label(top,"",ICE,16,true)
 	speeds.clear()
 	for i in 4:
-		speeds.append(button(top,["Ⅱ","×1","×2","×3"][i],set_speed.bind(i),ICE,false))
-	var bottom = bar(hud,Rect2(area.position+Vector2(0,area.size.y-62),Vector2(area.size.x,62)))
+		var speed=button(top,["Ⅱ","×1","×2","×3"][i],set_speed.bind(i),ICE,false)
+		speed.toggle_mode=true
+		speed.add_theme_stylebox_override("normal",surface(INK,INK))
+		speed.add_theme_stylebox_override("pressed",surface(Color("dbc18f"),Color("dbc18f")))
+		speed.add_theme_color_override("font_pressed_color",INK)
+		speeds.append(speed)
+	var bottom = bar(hud,Rect2(area.position+Vector2(0,area.size.y-54),Vector2(area.size.x,54)))
 	for key in ["build","staff","scp","finance","control"]:
-		var nav = button(bottom,"NAV_"+key.to_upper(),open_menu.bind(key),Color("dcebf5"))
+		var nav = button(bottom,"NAV_"+key.to_upper(),open_menu.bind(key),ICE)
 		nav.icon = view.art.glyph(key)
 		nav.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		nav.toggle_mode = true
+		nav.add_theme_stylebox_override("normal",surface(INK,INK))
+		nav.add_theme_stylebox_override("pressed",surface(Color("484638"),GOLD))
+		nav.add_theme_constant_override("h_separation",8)
+		tabs[key]=nav
+		if key!="control":
+			var sep=VSeparator.new()
+			var rule=StyleBoxLine.new()
+			rule.vertical=true
+			rule.color=Color("4e514b")
+			sep.add_theme_stylebox_override("separator",rule)
+			sep.custom_minimum_size.x=1
+			bottom.add_child(sep)
 		nav.add_theme_font_size_override("font_size",16)
 	incident = button(hud,"",go_to_event,RED,false)
-	incident.position = Vector2(area.position.x,area.end.y-122)
+	incident.position = Vector2(area.position.x,area.end.y-112)
+	incident.add_theme_stylebox_override("normal",surface(Color("582b25"),Color("bb5c49")))
+	incident.add_theme_color_override("font_color",Color("ffead5"))
 	incident.visible = false
 	toast = label(hud,"",GOLD,16)
-	var background = surface(Color("0b1c2bea"))
+	var background = surface(Color("1c1e1cf5"))
 	background.content_margin_top = 3
 	background.content_margin_bottom = 3
 	toast.add_theme_stylebox_override("normal",background)
-	toast.position = area.position+Vector2(0,68)
+	toast.position = area.position+Vector2(0,60)
 	toast.mouse_filter = MOUSE_FILTER_IGNORE
 	toast.visible = false
 	view.clamp_camera()
@@ -88,13 +112,13 @@ func refresh():
 		status += "   " + ("Долг   %d с" % ceili(120-s.debt) if s.debt>0 else "Риск %d%%" % int(s.loss/1.2))
 	incident.text = status
 	incident.reset_size()
-	clock_label.text = "  День %02d   %02d:%02d" % [sim.day(),int(sim.s.time*24/60)%24,int(sim.s.time*24)%60]
+	clock_label.text = "   ДЕНЬ %02d    /    %02d:%02d" % [sim.day(),int(sim.s.time*24/60)%24,int(sim.s.time*24)%60]
 	money_label.text = money(sim.s.cash)
 	var net = sim.income-sim.expense
 	flow.text = "%+d $ / день" % net
-	flow.modulate = ICE if net >= 0 else RED
+	flow.modulate = Color("b0c9a8") if net >= 0 else RED
 	for i in 4:
-		speeds[i].modulate = Color.WHITE if i == sim.s.speed else Color("8291a3")
+		speeds[i].set_pressed_no_signal(i==sim.s.speed)
 
 func _process(delta):
 	if frozen or not is_instance_valid(clock_label):
@@ -104,7 +128,7 @@ func _process(delta):
 		if sim.s.end:
 			open_menu("end")
 			save_game(false)
-		if sim.s.speed and (sim.s.people or sim.s.events or sim.s.raiders or sim.s.siren or sim.s.alert):
+		if sim.s.speed and (view.jobs or sim.s.people or sim.s.events or sim.s.raiders or sim.s.siren or sim.s.alert):
 			view.queue_redraw()
 		autosave += delta
 		if autosave > 30:

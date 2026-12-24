@@ -42,6 +42,34 @@ Chaos Insurgency Hub • TwistedGears, редакция Ethagon
 https://scp-wiki.wikidot.com/chaos-insurgency-hub
 Адаптация для игрового сценария кражи через вход комплекса.
 
+## Архитектурные и визуальные ориентиры
+
+Материалы SCP Wiki под CC BY-SA 3.0. Статьи, карты и фотографии изучались для понимания назначения помещений и изоляции объектов. Графические файлы и планировки не перенесены в игру. Год действия, окраска, размеры, компоновка и интерфейс придуманы для этой версии.
+
+Secure Facilities Locations • Aelanna, редакция EstrellaYoshte, HarryBlank, Liryn, Jerden, L200, Ralliston и другие авторы
+https://scp-wiki.wikidot.com/secure-facilities-locations
+
+Site-81 • djkaktus
+https://scp-wiki.wikidot.com/secure-facility-dossier-site-81
+
+Site-43 • HarryBlank, Placeholder McD
+https://scp-wiki.wikidot.com/secure-facility-dossier-site-43
+
+Area-14 • Kothardarastrix
+https://scp-wiki.wikidot.com/secure-facility-dossier-area-14
+
+Site-57K • Pil01 и TimothyYoung, английский перевод fluxman
+https://scp-wiki.wikidot.com/secure-facility-dossier-site-57k
+
+SCP-1730 • djkaktus
+https://scp-wiki.wikidot.com/scp-1730
+
+SCP-002 • автор неизвестен
+https://scp-wiki.wikidot.com/scp-002
+
+SCP-106 • Dr Gears
+https://scp-wiki.wikidot.com/scp-106
+
 ## Технологии
 
 Графика, код игры и интерфейс созданы для проекта. Фотографии и иллюстрации с Wiki, сторонние игровые ресурсы, музыка, звуковые эффекты и изображение скульптуры Изуми Като не использованы.

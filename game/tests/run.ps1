@@ -13,6 +13,6 @@ function Invoke-GameCheck([string[]]$Flags, [string]$Expected) {
     }
 }
 Invoke-GameCheck @('--quit-after','5') 'Godot Engine'
-foreach ($name in 'base','base2','work','incidents','session','surface','long','screen','touch','flow','stress') {
+foreach ($name in 'base','base2','work','incidents','session','surface','long','screen','touch','flow','visuals','gallery','stress') {
     Invoke-GameCheck @('--quit-after','240','--script',"res://tests/$name.gd") 'PASS'
 }

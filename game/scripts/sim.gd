@@ -1,6 +1,7 @@
 extends "res://scripts/economy.gd"
 
 signal notice(text)
+signal repaired(cell: Vector2i)
 const Inc = preload("res://scripts/incidents.gd")
 const Response = preload("res://scripts/response.gd")
 const Work = preload("res://scripts/work.gd")
