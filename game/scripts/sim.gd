@@ -4,6 +4,8 @@ signal notice(text)
 const Inc = preload("res://scripts/incidents.gd")
 const Response = preload("res://scripts/response.gd")
 const Work = preload("res://scripts/work.gd")
+const Session = preload("res://scripts/session.gd")
+const Raid = preload("res://scripts/raid.gd")
 const STEP := 0.1
 const DAY := 60.0
 var carry := 0.0
@@ -15,7 +17,7 @@ func _init():
 func reset():
 	rng.randomize()
 	s = {"speed":1,"time":0.0,"cash":float(C.START),"uid":0,"rooms":{},"people":[],"locked":{},
-		"events":{},"raiders":[],"stolen":{},"alert":false,"siren":false,"eta":0.0,"stay":0.0,
+		"events":{},"raiders":[],"escaped":false,"stolen":{},"alert":false,"siren":false,"eta":0.0,"stay":0.0,
 		"stats":{"peak":C.START,"acquired":0,"breaches":0,"deaths":0,"defended":0},
 		"debt":0.0,"loss":0.0,"end":"","training":[0,0,0],"seed_state":rng.state,"log":[]}
 	s.rooms[Vector2i.ZERO] = room("entry")
@@ -51,11 +53,15 @@ func tick():
 		Response.upkeep(self)
 		if int(s.time) >= 75 and int(s.time)%30 == 15:
 			Inc.check(self)
+		if int(s.time)>=120 and int(s.time)%60==0:
+			Raid.attempt(self)
 	Response.dispatch(self)
+	Raid.tick(self)
 	Inc.tick(self)
 	for a in s.people:
 		if not Response.respond(self,a):
 			Work.duty(self,a)
 	s.cash += (income-expense)*STEP/DAY
 	s.stats.peak = maxf(s.stats.peak,s.cash)
+	Session.tick(self)
 	s.seed_state = rng.state

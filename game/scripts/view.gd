@@ -119,6 +119,10 @@ func _draw():
 			pos = Vector2(e.prev if e.prev != sim.NONE else e.pos).lerp(Vector2(e.pos),clampf(1-e.delay,0,1))*TILE+Vector2(0,8-absf(sin(e.age*8))*16)
 		item(e.id,pos)
 		draw_rect(Rect2(pos-Vector2(12,21),Vector2(24*minf(1,e.amount/sim.C.OBJECTS[e.id][7]),2)),Color("ff7862"))
+	for enemy in sim.s.raiders:
+		person(enemy)
+		if enemy.loot:
+			item(enemy.loot,Vector2(enemy.pos)*TILE+Vector2(0,-2))
 	for actor in sim.s.people:
 		if actor.hp > 0 and contains(actor.pos,a,b):
 			person(actor)

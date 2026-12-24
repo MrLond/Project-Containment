@@ -70,6 +70,9 @@ func refresh():
 		status = "ЧС    /   Зона %d   •   SCP-%s" % [s.rooms[e.home].zone,e.id]
 	if s.eta > 0 or s.stay>0:
 		status += "   МОГ   %d с" % ceili(maxf(s.eta,s.stay))
+	if s.debt > 0 or s.loss>1:
+		incident.visible = true
+		status += "   " + ("Долг   %d с" % ceili(120-s.debt) if s.debt>0 else "Риск %d%%" % int(s.loss/1.2))
 	incident.text = status
 	incident.reset_size()
 	clock_label.text = "  День %02d   %02d:%02d" % [sim.day(),int(sim.s.time*24/60)%24,int(sim.s.time*24)%60]
@@ -85,6 +88,9 @@ func _process(delta):
 		return
 	if page not in ["start","end","new"]:
 		sim.advance(minf(delta,0.5))
+		if sim.s.end:
+			open_menu("end")
+			save_game(false)
 		if sim.s.speed and (sim.s.people or sim.s.events or sim.s.raiders):
 			view.queue_redraw()
 		autosave += delta

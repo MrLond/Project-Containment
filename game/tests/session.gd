@@ -1,0 +1,42 @@
+extends SceneTree
+
+const Sim = preload("res://scripts/sim.gd")
+const Save = preload("res://scripts/save.gd")
+
+func _initialize():
+	var m = Sim.new()
+	var p = Vector2i(2,0)
+	m.build(p,"euclid")
+	m.acquire("018")
+	m.staff("guard",false)
+	assert(not m.Raid.launch(m))
+	m.advance(3.0)
+	assert(m.s.stolen.has("018"))
+	var path = "res://../.tools/battle.bin"
+	assert(Save.write(m.s,path))
+	var n = Sim.new()
+	n.restore(Save.restore(path))
+	n.advance(16)
+	m.advance(16)
+	assert(n.s==m.s and m.locate("018")==m.NONE)
+	m.acquire("018")
+	for i in 4:
+		m.staff("guard")
+	m.Raid.launch(m)
+	m.advance(15)
+	assert(m.s.stats.defended==1 and m.locate("018")==p)
+	m.reset()
+	m.s.cash = -10000
+	m.advance(100)
+	assert(not m.s.end)
+	m.advance(21)
+	assert(m.s.end)
+	m.reset()
+	m.build(p,"euclid")
+	m.acquire("012")
+	m.staff("guard",false)
+	m.Inc.breach(m,"012")
+	m.advance(132)
+	assert(m.s.end)
+	print("PASS raid/save/replay/loss")
+	quit()

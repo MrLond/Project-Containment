@@ -108,7 +108,7 @@ func start(fresh):
 		message("Нет исправного сохранения")
 		return
 	page = ""
-	close()
+	open_menu("end" if sim.s.end else "")
 	view.focus_at(Vector2i.ZERO)
 	Save.write(sim.s)
 
@@ -148,6 +148,10 @@ func content(key):
 			action("Новая партия",ask_new,GOLD)
 			note("Стройте камеры рядом со шлюзом. Выберите камеру и запросите объект. Для нового этажа соедините два лифта по вертикали.")
 			note("Перетащите карту одним пальцем. Масштаб меняется двумя пальцами или колесом мыши.")
+		"end":
+			note(s.end,RED,22)
+			note("Прожито дней    %d\nМаксимум    %s\nПолучено SCP    %d\nНарушений    %d\nПотери    %d\nОтражено штурмов    %d" % [sim.day()-1,money(s.stats.peak),s.stats.acquired,s.stats.breaches,s.stats.deaths,s.stats.defended],Color.WHITE,18)
+			action("Новая партия",ask_new)
 		"new":
 			note("Текущая партия будет заменена.")
 			action("Начать заново",start.bind(true),RED)
