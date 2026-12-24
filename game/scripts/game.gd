@@ -7,9 +7,11 @@ var speeds := []
 var autosave := 0.0
 var elapsed := 0.0
 var frozen := false
+var incident: Button
 
 func _ready():
 	TranslationServer.set_locale("ru")
+	sim.notice.connect(message)
 	view.sim = sim
 	add_child(view)
 	view.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -42,6 +44,9 @@ func layout():
 	var bottom = bar(hud,Rect2(area.position+Vector2(0,area.size.y-62),Vector2(area.size.x,62)))
 	for key in ["build","staff","scp","finance","control"]:
 		button(bottom,TITLES[key],open_menu.bind(key))
+	incident = button(hud,"",go_to_event,RED,false)
+	incident.position = Vector2(area.position.x,area.end.y-122)
+	incident.visible = false
 	toast = label(hud,"",GOLD,16)
 	toast.position = area.position+Vector2(10,72)
 	toast.mouse_filter = MOUSE_FILTER_IGNORE
@@ -55,6 +60,18 @@ func set_speed(rate):
 	refresh()
 
 func refresh():
+	var s = sim.s
+	incident.visible = not (s.events.is_empty() and s.raiders.is_empty() and not s.eta and not s.stay and not s.siren and not s.alert)
+	var status = "ТРЕВОГА" if s.alert else "СИРЕНА" if s.siren else ""
+	if s.raiders:
+		status = "ШТУРМ"
+	if s.events:
+		var e = s.events.values()[0]
+		status = "ЧС    /   Зона %d   •   SCP-%s" % [s.rooms[e.home].zone,e.id]
+	if s.eta > 0 or s.stay>0:
+		status += "   МОГ   %d с" % ceili(maxf(s.eta,s.stay))
+	incident.text = status
+	incident.reset_size()
 	clock_label.text = "  День %02d   %02d:%02d" % [sim.day(),int(sim.s.time*24/60)%24,int(sim.s.time*24)%60]
 	money_label.text = money(sim.s.cash)
 	var net = sim.income-sim.expense

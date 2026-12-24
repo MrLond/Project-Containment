@@ -177,6 +177,9 @@ func content(key):
 		"staff":
 			for role in C.STAFF:
 				staff_line(role)
+			note("Подготовка охраны   /   "+money(C.TRAIN),GOLD)
+			for i in 3:
+				train_line(i)
 		"scp":
 			for id in C.OBJECTS:
 				var p = sim.locate(id)
@@ -191,6 +194,7 @@ func content(key):
 			if p == sim.NONE:
 				action("Получить   "+money(d[2]),func(): done(sim.acquire(subject),"scp"))
 			else:
+				note("Риск за проверку   %.1f%%" % (100*sim.Inc.risk(sim,subject)))
 				action("К камере",func(): view.focus_at(p); close())
 		"finance":
 			var net = sim.income-sim.expense
@@ -199,7 +203,21 @@ func content(key):
 			note("Расходы    −%s\nЗарплаты    %s\nПомещения и SCP    %s" % [money(sim.expense),money(sim.wages),money(sim.expense-sim.wages)],RED,18)
 			note("До нуля   %.1f дн." % maxf(0,-s.cash/net) if net < 0 else "Положительный баланс потока")
 		"control":
-			note("Постройте центр управления" if not sim.controls else "Центр на связи")
+			if not sim.controls:
+				note("Для ручного реагирования постройте центр управления. Охрана действует автоматически.")
+			else:
+				action("Световая сирена   "+("ВКЛ" if s.siren else "ВЫКЛ"),command.bind("siren"))
+				action("Тревога   "+("ВКЛ" if s.alert else "ВЫКЛ"),command.bind("alert"),RED)
+				action("Вызвать МОГ  •  "+money(C.CALL),command.bind("call"))
+				note("Эпсилон-11 «Девятихвостая лиса»\nПрибытие через 10 с, смена 65 с.")
+				var zones = []
+				for p in sim.chambers:
+					var z = s.rooms[p].zone
+					if not z in zones:
+						zones.append(z)
+						action("№%d   %s   /   %s" % [z,s.rooms[p].kind.to_upper(),"Открыть" if sim.blocked(p) else "Закрыть"],command.bind("lock",z),GOLD)
+			for line in s.log:
+				note(line)
 
 func staff_line(role):
 	var data = C.STAFF[role]
@@ -216,6 +234,8 @@ func room_info():
 	note("%s   /   №%d    ур. %d" % [d[0],r.id,r.level],GOLD,19)
 	note(d[4])
 	note("Мест %d   •   $%d в день" % [sim.capacity(r),d[2]*(1+0.2*(r.level-1))])
+	if r.broken:
+		note("Повреждение • ожидает ремонта",RED)
 	if r.zone:
 		note("Зона %d   •   %s" % [r.zone,"закрыта" if sim.blocked(chosen) else "доступна"])
 		if r.scp:
@@ -233,3 +253,18 @@ func room_info():
 
 func order_line(id):
 	action("SCP-%s    %s" % [id,money(C.OBJECTS[id][2])],func(): done(sim.acquire(id,chosen),"room"))
+
+func train_line(i):
+	action(["Вооружение","Защита","Скорость"][i]+"   %d/3" % sim.s.training[i],func(): done(sim.Response.train(sim,i),"staff"))
+
+func command(key,zone=0):
+	done(sim.Response.command(sim,key,zone),"control")
+
+func go_to_event():
+	close()
+	if sim.s.events:
+		view.focus_at(sim.s.events.values()[0].pos)
+	elif sim.s.raiders:
+		view.focus_at(sim.s.raiders[0].pos)
+	else:
+		open_menu("control")

@@ -1,5 +1,8 @@
 extends "res://scripts/economy.gd"
 
+signal notice(text)
+const Inc = preload("res://scripts/incidents.gd")
+const Response = preload("res://scripts/response.gd")
 const Work = preload("res://scripts/work.gd")
 const STEP := 0.1
 const DAY := 60.0
@@ -45,8 +48,14 @@ func tick():
 	s.time = snappedf(s.time+STEP, STEP)
 	if roundi(s.time*10)%10 == 0:
 		account()
+		Response.upkeep(self)
+		if int(s.time) >= 75 and int(s.time)%30 == 15:
+			Inc.check(self)
+	Response.dispatch(self)
+	Inc.tick(self)
 	for a in s.people:
-		Work.duty(self,a)
+		if not Response.respond(self,a):
+			Work.duty(self,a)
 	s.cash += (income-expense)*STEP/DAY
 	s.stats.peak = maxf(s.stats.peak,s.cash)
 	s.seed_state = rng.state

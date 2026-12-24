@@ -91,10 +91,34 @@ func _draw():
 				draw_texture_rect(art.tiles[r.kind],box,false)
 				if r.scp and r.scp not in sim.s.events and r.scp not in sim.s.stolen:
 					item(r.scp,box.position+Vector2(40,33))
+				if sim.blocked(p):
+					draw_rect(box.grow(-1),Color("ffb64d"),false,1)
+				if r.kind == "gate":
+					for q in sim.links[p]:
+						if sim.blocked(q):
+							draw_rect(Rect2(box.position+Vector2(24,12),Vector2(30,25)),Color("a53042"))
+				if r.broken:
+					draw_string(ThemeDB.fallback_font,box.position+Vector2(7,22),"!",0,12,11,Color("ff5548"))
+				var alarm = sim.s.siren or sim.s.alert
+				for e in sim.s.events.values():
+					if e.pos == p or (r.zone and r.zone == sim.s.rooms[e.home].zone) or p in e.spread:
+						alarm = true
+				if alarm:
+					draw_rect(box,Color(1,0.12,0.08,0.15+0.12*sin(sim.s.time*6)))
+					draw_rect(Rect2(box.position+Vector2(30,4),Vector2(20,2)),Color("ff463f"))
 				for i in r.level:
 					draw_rect(Rect2(box.position+Vector2(67-i*4,40),Vector2(3,1)),Color("cbe9ff"))
 			if preview == p:
 				draw_rect(box.grow(-1),Color("46ecc5") if valid else Color("ff6255"),false,2)
+	for e in sim.s.events.values():
+		if e.id == "871":
+			for p in e.spread:
+				item(e.id,Vector2(p)*TILE+Vector2(0,14))
+		var pos = Vector2(e.pos)*TILE+Vector2(0,8)
+		if e.id == "018":
+			pos = Vector2(e.prev if e.prev != sim.NONE else e.pos).lerp(Vector2(e.pos),clampf(1-e.delay,0,1))*TILE+Vector2(0,8-absf(sin(e.age*8))*16)
+		item(e.id,pos)
+		draw_rect(Rect2(pos-Vector2(12,21),Vector2(24*minf(1,e.amount/sim.C.OBJECTS[e.id][7]),2)),Color("ff7862"))
 	for actor in sim.s.people:
 		if actor.hp > 0 and contains(actor.pos,a,b):
 			person(actor)

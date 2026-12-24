@@ -1,0 +1,104 @@
+extends RefCounted
+
+static func log_event(m,text):
+	m.s.log.push_front("Д%02d  %s" % [m.day(),text])
+	if m.s.log.size() > 12:
+		m.s.log.pop_back()
+	m.notice.emit(text)
+
+static func breach(m,id):
+	var p = m.locate(id)
+	if p == m.NONE or id in m.s.events or id in m.s.stolen:
+		return "Объект недоступен"
+	m.s.events[id] = {"id":id,"pos":p,"home":p,"prev":m.NONE,"age":0.0,"delay":1.5,"amount":float(m.C.OBJECTS[id][7]),"spread":[p]}
+	m.s.stats.breaches += 1
+	log_event(m,"Зона %d  /  нарушение SCP-%s" % [m.s.rooms[p].zone,id])
+	return ""
+
+static func risk(m,id):
+	var p = m.locate(id)
+	var d = m.C.OBJECTS[id]
+	var risk_value = d[5]*(1+minf(1.0,m.day()*0.02))/m.s.rooms[p].level
+	if d[6]=="cake" and m.counts.d == 0:
+		risk_value *= 2.4
+	if d[6]=="clock" and m.counts.guard < 2:
+		risk_value *= 2
+	if m.blocked(p):
+		risk_value *= 0.4
+	return risk_value
+
+static func check(m):
+	for p in m.chambers:
+		var id = m.s.rooms[p].scp
+		if id and id not in m.s.events and id not in m.s.stolen and m.rng.randf() < risk(m,id):
+			breach(m,id)
+			break
+
+static func tick(m):
+	for id in m.s.events.keys():
+		var e = m.s.events[id]
+		e.age += m.STEP
+		e.delay -= m.STEP
+		if e.amount <= 0:
+			m.s.events.erase(id)
+			log_event(m,"Восстановлено содержание SCP-"+id)
+			continue
+		if e.delay > 0:
+			continue
+		e.delay = 1.0
+		match m.C.OBJECTS[id][6]:
+			"cure": audit(m,e)
+			"clock": overload(m,e)
+			"ball": bounce(m,e)
+			"lure": lure(m,e)
+			"cake": multiply(m,e)
+
+static func audit(m,e):
+	for a in m.s.people:
+		if a.pos == e.home and a.hp>0:
+			a.hp = maxf(a.hp,m.C.STAFF[a.role][4])
+			e.amount = 0
+
+static func overload(m,e):
+	m.s.rooms[e.home].broken = true
+	e.delay = 3
+	for a in m.s.people:
+		if a.pos == e.home and a.hp>0:
+			a.hp -= 4
+
+static func bounce(m,e):
+	var options = []
+	for q in m.links[e.pos]:
+		if m.blocked(q) == m.blocked(e.pos):
+			options.append(q)
+	if options.size()>1:
+		options.erase(e.prev)
+	e.prev = e.pos
+	if options:
+		e.pos = options[m.rng.randi_range(0,options.size()-1)]
+	e.delay = maxf(0.35,1.1-e.age*0.02)
+	for a in m.s.people:
+		if a.pos == e.pos and a.hp>0:
+			a.hp -= 17
+	if m.s.rooms[e.pos].kind not in ["entry","control"] and m.rng.randf()<0.2:
+		m.s.rooms[e.pos].broken = true
+
+static func lure(m,e):
+	for a in m.s.people:
+		if a.role in ["science","d"] and m.step(a.pos,e.pos)!=m.NONE:
+			a.goal = e.pos
+			a.wait = 1.2
+			a.working = false
+			if a.pos == e.pos:
+				a.hp -= 14
+
+static func multiply(m,e):
+	e.delay = 4
+	e.amount = minf(600,e.amount+24)
+	for p in e.spread:
+		for q in m.links[p]:
+			if q not in e.spread and m.blocked(q)==m.blocked(p):
+				e.spread.append(q)
+				if m.s.rooms[q].kind not in ["control","entry"]:
+					m.s.rooms[q].broken = true
+				return

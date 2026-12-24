@@ -30,7 +30,7 @@ func account():
 		counts[a.role] += 1
 		if a.hp > 0:
 			wages += C.STAFF[a.role][2]
-			if a.working and a.pos in s.rooms and not blocked(a.pos):
+			if a.role in ["science","d"] and a.working and a.pos in s.rooms and not blocked(a.pos):
 				var r = s.rooms[a.pos]
 				if r.scp and not r.broken and r.scp not in s.events and r.scp not in s.stolen:
 					research += (C.RESEARCH if a.role == "science" else C.ASSIST)*s.rooms[a.home].level
@@ -40,7 +40,7 @@ func account():
 func agent(role, home, temp = false):
 	s.uid += 1
 	return {"id":s.uid,"role":role,"home":home,"pos":home,"next":home,"goal":home,"progress":0.0,
-	"hp":float(C.STAFF[role][4]),"temp":temp,"working":false,"wait":0.0,"cool":0.0,"shot":0.0,"facing":1}
+	"hp":float(C.STAFF[role][4]+(30*s.training[1] if role == "guard" else 0)),"temp":temp,"working":false,"wait":0.0,"cool":0.0,"shot":0.0,"facing":1}
 
 func staff(role, add = true) -> String:
 	var data = C.STAFF[role]
