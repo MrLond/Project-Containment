@@ -2,7 +2,7 @@ extends "res://scripts/ui.gd"
 
 const C = preload("res://data/config.gd")
 const Save = preload("res://scripts/save.gd")
-const TITLES = {"build":"Стройка","staff":"Персонал","scp":"Архив SCP","finance":"Финансы","control":"Управление","system":"Дирекция","start":"УЗЕЛ 07   /   Архив","new":"Новая партия","room":"Модуль","place":"Установка","remove":"Снос","end":"Связь потеряна","card":"Досье объекта","dev":"Отладка","credits":"Источники"}
+const TITLES = {"build":"Стройка","modules":"Модули","staff":"Персонал","scp":"Архив SCP","finance":"Финансы","control":"Управление","system":"Дирекция","start":"УЗЕЛ 07   /   Архив","new":"Новая партия","room":"Модуль","place":"Установка","remove":"Снос","end":"Связь потеряна","card":"Досье объекта","dev":"Отладка","credits":"Источники"}
 var sim = preload("res://scripts/sim.gd").new()
 var view = preload("res://scripts/view.gd").new()
 var hud := Control.new()
@@ -12,6 +12,7 @@ var list: VBoxContainer
 var scroll: ScrollContainer
 var chosen := Vector2i.ZERO
 var mode := ""
+var section := "admin"
 var subject := ""
 var toast: Label
 var until := 0
@@ -27,6 +28,8 @@ func money(value):
 
 func message(text):
 	toast.text = text
+	toast.reset_size()
+	toast.visible = true
 	until = Time.get_ticks_msec()+4300
 
 func note(text, tint = Color("cad7e4"), font_size = 16):
@@ -64,6 +67,7 @@ func open_menu(key):
 	page = key
 	if key != "":
 		toast.text = ""
+		toast.visible = false
 	if is_instance_valid(panel) and panel.get_parent():
 		panel.get_parent().remove_child(panel)
 		panel.queue_free()
@@ -101,6 +105,13 @@ func open_menu(key):
 func select_cell(cell):
 	if page in ["start","end","new"]:
 		return
+	if cell.y<sim.top_floor:
+		if sim.s.raiders and sim.s.raiders[0].get("approach",0)>0 and page != "place":
+			close()
+			view.focus_approach()
+		else:
+			message("Поверхность   •   Дорога к КПП")
+		return
 	chosen = cell
 	if page == "place":
 		open_menu("place")
@@ -131,6 +142,10 @@ func ask_new():
 func cancel_new():
 	page = ""
 	open_menu(previous)
+
+func show_section(group):
+	section = group
+	open_menu("modules")
 
 func prepare(kind):
 	mode = kind
@@ -187,11 +202,32 @@ func content(key):
 			action("Начать заново",start.bind(true),RED)
 			action("Назад",cancel_new)
 		"build":
-			note("Камера граничит со шлюзом или камерой своего класса.")
-			for kind in C.ROOMS:
-				if kind != "entry":
-					var r = C.ROOMS[kind]
-					action("%s    %s" % [r[0],money(r[1])],prepare.bind(kind),GOLD if kind in C.CLASSES else ICE)
+			for group in C.SECTIONS:
+				var picture = "control" if group=="admin" else group
+				var btn = action(C.SECTIONS[group],show_section.bind(group),view.art.accent(group))
+				btn.icon = view.art.tiles[picture]
+				btn.custom_minimum_size.y = 62
+				btn.add_theme_font_size_override("font_size",19)
+				btn.add_theme_constant_override("h_separation",16)
+		"modules":
+			var tint = view.art.accent(section)
+			action("‹   Разделы    /    "+C.SECTIONS[section],open_menu.bind("build"),tint)
+			var options = []
+			if section=="admin":
+				for kind in C.ROOMS:
+					if kind != "entry" and sim.sector(kind)=="admin":
+						options.append(kind)
+			else:
+				options = [section,section+"_hall","gate"]
+			for kind in options:
+				var r = C.ROOMS[kind]
+				var title = ("Камера " if kind in C.CLASSES else "") + r[0]
+				var btn = action("%s   %s" % [title,money(r[1])],prepare.bind(kind),tint)
+				btn.icon = view.art.tiles[kind]
+				btn.add_theme_constant_override("icon_max_width",55)
+				btn.add_theme_font_size_override("font_size",16)
+			if section!="admin":
+				note("Поставьте шлюз на границе. Камеры и коридоры одного класса образуют общую зону.")
 		"place":
 			var r = C.ROOMS[mode]
 			var error = sim.check(chosen,mode)
@@ -202,7 +238,7 @@ func content(key):
 			note(r[4]+"   /   $%d в день" % r[2])
 			note(error if error else "Позиция %d, %d подходит" % [chosen.x,chosen.y],RED if error else ICE)
 			action("Построить",func(): done(sim.build(chosen,mode),"","Модуль введён в строй"))
-			action("Другой модуль",open_menu.bind("build"))
+			action("Другой модуль",open_menu.bind("modules"))
 		"room":
 			room_info()
 		"remove":
@@ -248,11 +284,11 @@ func content(key):
 				action("Вызвать МОГ  •  "+money(C.CALL),command.bind("call"))
 				note("Эпсилон-11 «Девятихвостая лиса»\nПрибытие через 10 с, смена 65 с.")
 				var zones = []
-				for p in sim.chambers:
+				for p in sim.cells:
 					var z = s.rooms[p].zone
-					if not z in zones:
+					if z and not z in zones:
 						zones.append(z)
-						action("№%d   %s   /   %s" % [z,s.rooms[p].kind.to_upper(),"Открыть" if sim.blocked(p) else "Закрыть"],command.bind("lock",z),GOLD)
+						action("№%d   %s   /   %s" % [z,sim.sector(s.rooms[p].kind).to_upper(),"Открыть" if sim.blocked(p) else "Закрыть"],command.bind("lock",z),GOLD)
 			for line in s.log:
 				note(line)
 
@@ -304,11 +340,14 @@ func go_to_event():
 	close()
 	var targets = sim.s.events.values()
 	if sim.s.raiders:
-		targets.append(sim.s.raiders[0])
+		targets.push_front(sim.s.raiders[0])
 	if targets:
 		var target = targets[selected_event%targets.size()]
 		selected_event = (selected_event+1)%targets.size()
-		view.focus_at(target.pos)
+		if target.get("approach",0)>0:
+			view.focus_approach()
+		else:
+			view.focus_at(target.pos)
 	elif sim.s.debt > 0:
 		open_menu("finance")
 	else:

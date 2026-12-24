@@ -41,6 +41,7 @@ func _initialize():
 		timings.sort()
 		print(pair," avg us ",total/250.0," p95 ",timings[237]," max ",timings.back())
 		m.Raid.launch(m)
+		m.advance(m.C.APPROACH-0.1)
 		for id in ["871","012","018"]:
 			m.Inc.breach(m,id)
 		assert(m.s.raiders and m.s.events.size()==3)

@@ -24,10 +24,11 @@ static func launch(m):
 		a.hp = 42.0+minf(32,m.day()*2)
 		a.goal = goal
 		a.loot = ""
-		a.wait = i*1.3
+		a.wait = 0.0
+		a.approach = m.C.APPROACH+i*1.3
 		a.retreat = false
 		m.s.raiders.append(a)
-	Inc.log_event(m,"Штурм • Повстанцы Хаоса")
+	Inc.log_event(m,"Повстанцы Хаоса на подходе к КПП")
 	return ""
 
 static func choose(m,pos):
@@ -54,6 +55,12 @@ static func tick(m):
 				m.account()
 			s.raiders.remove_at(i)
 			continue
+		if a.get("approach",0.0)>0:
+			a.approach = snappedf(a.approach-m.STEP,m.STEP)
+			if a.approach>0:
+				continue
+			if i==0:
+				Inc.log_event(m,"Прорыв КПП • Штурм комплекса")
 		a.wait -= m.STEP
 		a.cool -= m.STEP
 		a.shot -= m.STEP

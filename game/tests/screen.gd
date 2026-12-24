@@ -43,6 +43,7 @@ func run():
 	game.view.zoom = 1.24
 	game.view.focus_at(Vector2i(2,0))
 	game.toast.text = ""
+	game.toast.visible = false
 	game.refresh()
 	await capture("overview")
 	for page in ["staff","finance","build","control","scp","room","card","system","place"]:
@@ -53,6 +54,8 @@ func run():
 		await capture(page)
 		assert(game.panel.get_rect().end.x <= game.size.x+1)
 		assert(game.panel.get_rect().end.y <= game.size.y-50)
+	game.show_section("euclid")
+	await capture("euclid")
 	game.close()
 	m.Inc.breach(m,"018")
 	m.Raid.launch(m)
@@ -62,6 +65,9 @@ func run():
 	game.view.queue_redraw()
 	game.refresh()
 	await capture("incident")
+	game.go_to_event()
+	assert(game.view.center.x<0)
+	await capture("approach")
 	print("PASS screen ",game.size)
 	game.queue_free()
 	quit()

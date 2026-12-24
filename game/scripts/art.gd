@@ -1,6 +1,20 @@
 extends RefCounted
 
-const COLORS = {"entry":"79e8ea","hall":"83a9bf","gate":"ffbd59","lift":"8baef6","lab":"55eacf","control":"5dbdff","post":"81a5ff","block":"f59a51","barracks":"bc9df3","safe":"70f1ad","euclid":"ffd45e","keter":"ff685e"}
+const C = preload("res://data/config.gd")
+# Wall, inset panel, trim, lamp, outline, UI.
+const PALETTE = {
+	"admin":["d6e8f4","98b8d3","478ace","f6ffff","486884","bee4ff"],
+	"safe":["849b96","5b766d","41bd80","b2ffcf","2b4642","79e6a8"],
+	"euclid":["79642e","483c21","e4aa27","ffe688","342b18","ffd05a"],
+	"keter":["211b25","0d0f18","ba2537","ff5149","0b0c14","ff706b"]
+}
+
+func group_of(kind):
+	var group = kind.trim_suffix("_hall")
+	return group if group in C.CLASSES else "admin"
+
+func accent(group):
+	return Color(PALETTE[group][5])
 const PATTERNS = {
 "500":["..wwww..","..bbbb..",".wggggb.",".wrrrgb.",".wrwrgb.",".wrrrgb.",".wggggb.",".bbbbbb."],
 "914":["...gggggggg...","..gyyyyyyyyg..",".ggbybbybbygg.","gybyyybyyybyyg","gyyybyyybyyyyg","gybyyybyyybyyg","gyybybybybyyyg","gyggggyggggyyg","gybggbybggbyyg","gybggbybggbyyg","gybggbybggbyyg","bbbbbbbbbbbbbb"],
@@ -20,7 +34,7 @@ func box(x,y,w,h,c):
 func _init():
 	for i in 8:
 		stones.append(stone(42+i))
-	for kind in COLORS:
+	for kind in C.ROOMS:
 		tiles[kind] = tile(kind)
 	for id in PATTERNS:
 		var pattern = PATTERNS[id]
@@ -87,40 +101,45 @@ func person(role, frame):
 
 func tile(k):
 	img = Image.create_empty(80,44,false,Image.FORMAT_RGBA8)
-	var c = Color(COLORS[k])
+	var group = group_of(k)
+	var palette = PALETTE[group]
+	var wall = Color(palette[0])
+	var inset = Color(palette[1])
+	var c = Color(palette[2])
+	var light = Color(palette[3])
+	var steel = Color(palette[4])
 	img.fill(Color("0b131e"))
-	box(1,1,78,40,"334455")
-	box(2,4,76,34,"172636")
-	var wall = Color("253747").lerp(c,0.2 if k == "safe" else 0.05)
+	box(1,1,78,40,steel)
+	box(2,4,76,34,inset)
 	for n in 5:
 		var x = 3+15*n
 		box(x,6,14,30,wall)
-		box(x,6,14,1,"526475")
-		box(x+1,8,1,1,"768493")
-		box(x,27,14,9,wall.darkened(0.24))
-		box(x,26,14,1,"1d2831")
+		box(x,6,14,1,wall.lightened(0.13))
+		box(x+1,8,1,1,steel)
+		box(x,27,14,9,inset)
+		box(x,25,14,2,c)
 	for x in [3,72]:
-		box(x,5,5,32,"15212e")
-		box(x+1,5,2,31,"495867")
+		box(x,5,5,32,steel)
+		box(x+1,5,2,31,inset.lightened(0.12))
 		box(x,19,4,2,c)
 	for x in [11,56]:
 		box(x,4,13,3,"132132")
-		box(x+1,6,11,1,"c9ffff")
+		box(x+1,6,11,1,light)
 		for n in 6:
-			box(x-n,7+n,13+2*n,1,wall.lightened(0.24-n*0.035))
-	box(1,37,78,2,"8196a1")
+			box(x-n,7+n,13+2*n,1,wall.lerp(light,0.54-n*0.085))
+	box(1,37,78,2,wall.lerp(light,0.38))
 	box(3,39,74,1,"263348")
-	box(2,40,76,2,"162636")
+	box(2,40,76,2,steel)
 	box(4,2,72,1,c)
 	box(6,40,12,1,c)
 	if k in ["entry","gate","lift"]:
 		for x in [25,39]:
 			box(x,10,15,27,"0d1826")
-			box(x+2,12,12,25,"405361")
-			box(x+3,14,11,1,"607680")
+			box(x+2,12,12,25,inset)
+			box(x+3,14,11,1,light)
 			box(x+3,17,9,6,"16232c")
 			box(x+4,18,7,3,"65a6ad")
-			box(x+2,30,12,3,"263746")
+			box(x+2,30,12,3,c)
 		for x in [22,54]:
 			box(x,10,3,27,"111924")
 			for n in 6:
@@ -143,13 +162,26 @@ func tile(k):
 				box(13-i,27-i,1+2*i,1,c)
 	elif k in ["safe","euclid","keter"]:
 		var w = {"safe":1,"euclid":3,"keter":5}[k]
-		box(16,11,48,25,"101d2a")
-		box(18,13,44,22,c.lerp(Color("162330"),0.84))
+		box(16,11,48,25,steel)
+		box(18,13,44,22,inset)
+		box(20,14,40,2,c)
+		for n in 3:
+			box(21+n*14,17,10,14,inset.lerp(wall,0.26))
+		for y in [17,22,27]:
+			box(10,y,4,2,c)
+			box(66,y,4,2,c)
+		if k=="euclid":
+			for x in range(20,60,5):
+				box(x,14,2,2,steel)
+		if k=="keter":
+			box(7,7,2,30,c)
+			box(71,7,2,30,c)
+			box(24,16,32,2,"591b29")
 		for x in [16,64-w]:
-			box(x,10,w,27,"5b6670")
-			box(x,15,1,19,c)
+			box(x,10,w,27,c)
+			box(x,15,1,19,light)
 		box(27,34,26,3,"071622")
-		box(28,33,24,1,c)
+		box(28,33,24,1,light)
 		for n in w:
 			box(28+5*n,10,3,1,c)
 	elif k in ["lab","post","control"]:
@@ -157,8 +189,8 @@ func tile(k):
 			box(x,15,16,11,"0d1822")
 			box(x+1,16,14,8,c.darkened(0.64))
 			for n in 4:
-				box(x+2+n*3,21-n%3,2,2+n%3,c)
-			box(x,28,16,2,"8dabb6")
+				box(x+2+n*3,21-n%3,2,2+n%3,light)
+			box(x,28,16,2,light)
 			box(x+1,30,14,7,"172532")
 			box(x+2,31,6,1,"476477")
 		if k == "lab":
@@ -175,11 +207,16 @@ func tile(k):
 				box(x+1,y,18,8,"435464")
 				box(x+1,y+5,18,2,c)
 				box(x+2,y+3,4,2,"d4e4e3")
-		if k == "hall":
+		if k == "hall" or k.ends_with("_hall"):
 			box(9,12,62,24,wall)
 			for y in [14,17,31]:
 				box(9,y,62,2,"162432")
-				box(9,y,62,1,"64798b")
+				box(9,y,62,1,inset)
+			box(9,24,62,3,c)
+			for x in [15,56]:
+				for i in 4:
+					box(x+i*2,21+i,2,1,light)
+					box(x+i*2,28-i,2,1,light)
 	return ImageTexture.create_from_image(img)
 
 const GLYPHS = {
@@ -195,7 +232,7 @@ func glyph(key):
 	for y in 9:
 		for x in 9:
 			if GLYPHS[key][y][x]=="#":
-				box(x*2,y*2,2,2,COLORS["gate" if key=="finance" else "keter" if key=="control" else "entry"])
+				box(x*2,y*2,2,2,accent("euclid" if key=="finance" else "keter" if key=="control" else "admin"))
 	return ImageTexture.create_from_image(img)
 
 func stone(seed_value):

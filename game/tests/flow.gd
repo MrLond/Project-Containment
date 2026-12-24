@@ -35,6 +35,7 @@ func run():
 	var start = game.sim.s.cash
 	await tap(Vector2(82,game.size.y-40))
 	await press("Keter")
+	await press("Камера Keter")
 	assert(game.page=="place" and game.view.valid)
 	await press("Построить")
 	var p = Vector2i(2,0)
@@ -44,6 +45,7 @@ func run():
 	assert(game.sim.locate("871")==p)
 	assert(is_equal_approx(game.sim.s.cash,start-25000.0))
 	await tap(Vector2(75,game.size.y-40))
+	await press("Администрация")
 	await press("Центр управления")
 	if not game.view.valid:
 		game.view.focus_at(Vector2i(-2,0))

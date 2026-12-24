@@ -80,7 +80,7 @@ static func respond(m,a):
 	var target
 	var nearest = INF
 	for enemy in s.raiders:
-		if not armed or enemy.hp<=0:
+		if not armed or enemy.hp<=0 or enemy.get("approach",0)>0:
 			continue
 		var dist = a.pos.distance_to(enemy.pos)
 		if dist < nearest and reachable(m,a,enemy.pos):
@@ -95,7 +95,7 @@ static func respond(m,a):
 			nearest = dist
 			target = e
 	if not target:
-		if s.alert and armed and not s.events and not s.raiders:
+		if s.alert and armed and not s.events:
 			a.goal = Vector2i.ZERO
 			m.Work.travel(m,a,1.4)
 			return true

@@ -8,6 +8,13 @@ var links := {}
 var routes := {}
 var cells := []
 var chambers := []
+var top_floor := 0
+var bottom_floor := 20
+
+func sector(kind: String) -> String:
+	var name = kind.trim_suffix("_hall")
+	return name if name in C.CLASSES else "admin"
+
 var controls := 0
 
 func neighbors(p, kind, skip = NONE) -> Array:
@@ -27,6 +34,11 @@ func rebuild():
 	cells = s.rooms.keys()
 	chambers.clear()
 	controls = 0
+	top_floor = 0
+	for p in cells:
+		# Older saves may contain rooms above the entrance.
+		top_floor = mini(top_floor,p.y)
+	bottom_floor = top_floor+LIMIT.y*2
 	for p in cells:
 		var r = s.rooms[p]
 		links[p] = neighbors(p,r.kind)

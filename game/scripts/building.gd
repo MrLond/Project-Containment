@@ -5,7 +5,9 @@ func room(kind, zone = 0):
 	return {"id":s.uid,"kind":kind,"zone":zone,"level":1,"broken":false,"scp":""}
 
 func check(p: Vector2i, kind: String) -> String:
-	if kind not in C.ROOMS or kind == "entry" or p.abs() > LIMIT or absi(p.y)>LIMIT.y:
+	if p.y < top_floor:
+		return "На поверхности проходит дорога к входу"
+	if kind not in C.ROOMS or kind == "entry" or absi(p.x)>LIMIT.x or p.y>bottom_floor:
 		return "За пределами площадки"
 	if p in s.rooms:
 		return "Клетка занята"
@@ -19,9 +21,9 @@ func check(p: Vector2i, kind: String) -> String:
 		var r = s.rooms[q]
 		if blocked(q):
 			return "Сначала откройте зону"
-		if r.kind != kind and (kind in C.CLASSES or r.zone) and not "gate" in [kind,r.kind]:
-			return "На границе камеры нужен шлюз"
-		if r.zone and kind in C.CLASSES:
+		if sector(r.kind) != sector(kind) and not "gate" in [kind,r.kind]:
+			return "На границе зоны нужен шлюз"
+		if r.zone and sector(kind) != "admin":
 			if zone and zone != r.zone:
 				return "Между зонами поставьте шлюз"
 			zone = r.zone
@@ -32,10 +34,10 @@ func build(p, kind) -> String:
 	if error:
 		return error
 	var r = room(kind)
-	if kind in C.CLASSES:
+	if sector(kind) != "admin":
 		r.zone = r.id
 		for q in neighbors(p,kind):
-			if s.rooms[q].kind == kind:
+			if sector(s.rooms[q].kind) == sector(kind):
 				r.zone = s.rooms[q].zone
 	s.rooms[p] = r
 	s.cash -= C.ROOMS[kind][1]
@@ -46,7 +48,7 @@ func cost(r) -> int:
 	return int(C.ROOMS[r.kind][1]*r.level*0.5)
 
 func capacity(r) -> int:
-	return C.ROOMS[r.kind][3]*(1 if r.zone else r.level)
+	return C.ROOMS[r.kind][3]*(1 if r.kind in C.CLASSES else r.level)
 
 func upgrade(p) -> String:
 	var r = s.rooms[p]

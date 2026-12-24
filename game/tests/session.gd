@@ -10,7 +10,7 @@ func _initialize():
 	m.acquire("018")
 	m.staff("guard",false)
 	assert(not m.Raid.launch(m))
-	m.advance(3.0)
+	m.advance(m.C.APPROACH+3.0)
 	assert(m.s.stolen.has("018"))
 	var path = "res://../.tools/battle.bin"
 	assert(Save.write(m.s,path))
@@ -23,7 +23,7 @@ func _initialize():
 	for i in 4:
 		m.staff("guard")
 	m.Raid.launch(m)
-	m.advance(15)
+	m.advance(m.C.APPROACH+15)
 	assert(m.s.stats.defended==1 and m.locate("018")==p)
 	m.reset()
 	m.s.cash = -10000

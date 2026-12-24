@@ -5,7 +5,8 @@ const TILE := Vector2(80, 44)
 var art = preload("res://scripts/art.gd").new()
 var debug_routes = false
 var sim
-var center := Vector2.ZERO
+var sky = preload("res://scripts/surface.gd").new()
+var center := Vector2(0,-18)
 var zoom := 2.45
 var touches := {}
 var origin := Vector2.ZERO
@@ -19,17 +20,28 @@ func focus_at(cell: Vector2i):
 	clamp_camera()
 
 func clamp_camera():
-	var bound = (Vector2(sim.LIMIT)+Vector2(1.5,1.5))*TILE
-	var extent = (bound-size*0.5/zoom).max(Vector2.ZERO)
-	center = center.clamp(-extent,extent)
+	var half = size*0.5/zoom
+	var side = maxf(0,(sim.LIMIT.x+1.5)*TILE.x-half.x)
+	var lo = sim.top_floor*TILE.y-184
+	var hi = (sim.bottom_floor+1.5)*TILE.y
+	center.x = clampf(center.x,-side,side)
+	center.y = clampf(center.y,lo+half.y,hi-half.y) if hi-lo>2*half.y else (hi+lo)/2
 	queue_redraw()
 
 func to_world(point: Vector2) -> Vector2:
 	return (point-size*0.5)/zoom+center
 
+func focus_approach():
+	var span = 380.0
+	for enemy in sim.s.raiders:
+		span = maxf(span,enemy.get("approach",0)*28.0)
+	zoom = minf(2.2,(size.x-60)/(span+120))
+	center = Vector2(-span*0.5,sim.top_floor*TILE.y-37)
+	clamp_camera()
+
 func scale_at(point: Vector2, factor: float):
 	var before := to_world(point)
-	zoom = clampf(zoom*factor, minf(size.x/2800,size.y/1056), 7.0)
+	zoom = clampf(zoom*factor, minf(size.x/2800,(size.y-150)/1180), 7.0)
 	center += before-to_world(point)
 	clamp_camera()
 
@@ -79,8 +91,21 @@ func _draw():
 	if not sim:
 		return
 	draw_set_transform((size*0.5-center*zoom).round(),0,Vector2.ONE*zoom)
-	var a := Vector2i((to_world(Vector2.ZERO)/TILE).round()).max(-sim.LIMIT)
-	var b := Vector2i((to_world(size)/TILE).round()).min(sim.LIMIT)
+	var road = (sim.top_floor-1)*TILE.y
+	if to_world(Vector2.ZERO).y < road+22:
+		draw_texture(sky.texture,Vector2(-sky.HALF,road-sky.SKY))
+		if sim.s.raiders or sim.s.alert:
+			var flash = Color("ff5348") if int(sim.s.time*4)%2 else Color("891f2e")
+			draw_rect(Rect2(-13,road-27,26,3),flash)
+		for enemy in sim.s.raiders:
+			if enemy.get("approach",0)>0:
+				var pos = Vector2(-enemy.approach*28,road).round()
+				var frame = 1+int(sim.s.time*6+enemy.id)%2
+				draw_texture_rect(art.sprites.raid[frame],Rect2(pos-Vector2(7,16),Vector2(14,16)),false)
+				draw_rect(Rect2(pos-Vector2(3,21),Vector2(6,2)),Color("ff6856"))
+				draw_rect(Rect2(pos-Vector2(1,19),Vector2(2,2)),Color("ff6856"))
+	var a := Vector2i((to_world(Vector2.ZERO)/TILE).round()).max(Vector2i(-sim.LIMIT.x,sim.top_floor))
+	var b := Vector2i((to_world(size)/TILE).round()).min(Vector2i(sim.LIMIT.x,sim.bottom_floor))
 	for x in range(a.x,b.x+1):
 		for y in range(a.y,b.y+1):
 			var p := Vector2i(x,y)
@@ -89,7 +114,7 @@ func _draw():
 			if p in sim.s.rooms:
 				var r = sim.s.rooms[p]
 				if not sim.s.rooms.has(p+Vector2i.UP):
-					var stripe = Color(art.COLORS[r.kind])
+					var stripe = art.accent(sim.sector(r.kind))
 					draw_rect(Rect2(box.position-Vector2(0,3),Vector2(80,3)),Color("1c3041"))
 					for i in 4:
 						draw_rect(Rect2(box.position+Vector2(4+i*20,-4),Vector2(13,2)),Color("3c5061"))
@@ -132,6 +157,8 @@ func _draw():
 		item(e.id,pos)
 		draw_rect(Rect2(pos-Vector2(12,21),Vector2(24*minf(1,e.amount/sim.C.OBJECTS[e.id][7]),2)),Color("ff7862"))
 	for enemy in sim.s.raiders:
+		if enemy.get("approach",0)>0:
+			continue
 		person(enemy)
 		if enemy.loot:
 			item(enemy.loot,Vector2(enemy.pos)*TILE+Vector2(0,-2))

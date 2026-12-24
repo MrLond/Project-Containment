@@ -8,10 +8,15 @@ const ASSIST = 80
 const CALL = 2400
 const TRAIN = 1600
 const REPAIR = 0.08
+const APPROACH = 12.0
+const SECTIONS = {"admin":"Администрация","safe":"Safe","euclid":"Euclid","keter":"Keter"}
 const CLASSES = ["safe","euclid","keter"]
 # title, construction, daily upkeep, capacity, function
 const ROOMS = {
 	"hall":["Коридор",300,5,8,"Соединяет соседние модули"],
+	"safe_hall":["Коридор Safe",300,5,8,"Проход внутри зоны Safe"],
+	"euclid_hall":["Коридор Euclid",300,5,8,"Проход внутри зоны Euclid"],
+	"keter_hall":["Коридор Keter",300,5,8,"Проход внутри зоны Keter"],
 	"lift":["Лифт",800,15,6,"Поставьте ещё один лифт над ним или под ним"],
 	"gate":["Шлюз",700,20,4,"Граница зоны. Поставьте рядом камеру"],
 	"safe":["Safe",2000,50,1,"Камера • лёгкие перегородки"],

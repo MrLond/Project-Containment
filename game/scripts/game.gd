@@ -24,7 +24,7 @@ func _ready():
 	if not testing and Save.restore() != null:
 		open_menu("start")
 	else:
-		message("Нажмите «Стройка» и поставьте камеру справа от шлюза")
+		message("Стройка   /   Выберите класс и поставьте камеру у шлюза")
 
 func layout():
 	if not is_node_ready():
@@ -51,8 +51,13 @@ func layout():
 	incident.position = Vector2(area.position.x,area.end.y-122)
 	incident.visible = false
 	toast = label(hud,"",GOLD,16)
-	toast.position = area.position+Vector2(10,72)
+	var background = surface(Color("0b1c2bea"))
+	background.content_margin_top = 3
+	background.content_margin_bottom = 3
+	toast.add_theme_stylebox_override("normal",background)
+	toast.position = area.position+Vector2(0,68)
 	toast.mouse_filter = MOUSE_FILTER_IGNORE
+	toast.visible = false
 	view.clamp_camera()
 	open_menu(page)
 	refresh()
@@ -67,12 +72,13 @@ func refresh():
 	incident.visible = not (s.events.is_empty() and s.raiders.is_empty() and not s.eta and not s.stay and not s.siren and not s.alert)
 	var status = "ТРЕВОГА" if s.alert else "СИРЕНА" if s.siren else ""
 	if s.raiders:
-		status = "ШТУРМ"
+		var eta = s.raiders[0].get("approach",0.0)
+		status = "КПП   /   До штурма %d с" % ceili(eta) if eta>0 else "ШТУРМ"
 	if s.events:
 		var e = s.events.values()[0]
 		status = "ЧС    /   Зона %d   •   SCP-%s" % [s.rooms[e.home].zone,e.id]
 	if s.events and s.raiders:
-		status += " + ШТУРМ"
+		status += " + КПП %d с" % ceili(s.raiders[0].approach) if s.raiders[0].get("approach",0)>0 else " + ШТУРМ"
 	if s.events.size()>1:
 		status += "  ×%d" % s.events.size()
 	if s.eta > 0 or s.stay>0:
@@ -113,6 +119,7 @@ func _process(delta):
 			metrics.text = "%d FPS   /   %d модулей   /   %d агентов" % [Engine.get_frames_per_second(),sim.cells.size(),sim.s.people.size()+sim.s.raiders.size()]
 		if Time.get_ticks_msec() > until:
 			toast.text = ""
+		toast.visible = not toast.text.is_empty()
 
 func save_game(show = true):
 	autosave = 0
