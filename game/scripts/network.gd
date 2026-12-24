@@ -1,0 +1,60 @@
+extends RefCounted
+
+const C = preload("res://data/config.gd")
+const LIMIT := Vector2i(16, 10)
+const NONE := Vector2i(99,99)
+var s: Dictionary
+var links := {}
+var routes := {}
+var cells := []
+var chambers := []
+var controls := 0
+
+func neighbors(p, kind, skip = NONE) -> Array:
+	var result = []
+	for v in [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
+		var q = p+v
+		if q != skip and q in s.rooms and (v.y == 0 or (kind == "lift" and s.rooms[q].kind == "lift")):
+			result.append(q)
+	return result
+
+func blocked(p) -> bool:
+	return p in s.rooms and s.locked.has(s.rooms[p].zone)
+
+func rebuild():
+	links.clear()
+	routes.clear()
+	cells = s.rooms.keys()
+	chambers.clear()
+	controls = 0
+	for p in cells:
+		var r = s.rooms[p]
+		links[p] = neighbors(p,r.kind)
+		if r.kind in C.CLASSES:
+			chambers.append(p)
+		if r.kind == "control" and not r.broken:
+			controls += 1
+
+# One reverse BFS per destination and clearance. All actors reuse it.
+func step(src, goal, special = false):
+	if goal not in links or src not in links:
+		return NONE
+	var key = Vector3i(goal.x,goal.y,int(special))
+	if not routes.has(key):
+		var tree = {goal:goal}
+		var queue = [goal]
+		var i = 0
+		while i < queue.size():
+			var p = queue[i]
+			i += 1
+			for q in links[p]:
+				if tree.has(q):
+					continue
+				if not special and s.rooms[q].zone != s.rooms[p].zone and (blocked(q) or blocked(p)):
+					continue
+				tree[q] = p
+				queue.append(q)
+		if routes.size() >= 96:
+			routes.clear()
+		routes[key] = tree
+	return routes[key].get(src,NONE)

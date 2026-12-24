@@ -1,0 +1,91 @@
+extends "res://scripts/building.gd"
+
+var income := 0.0
+var expense := 0.0
+var research := 0.0
+var wages := 0.0
+var counts := {}
+var slots := {}
+
+func account():
+	research = 0
+	income = C.BASE
+	expense = 0
+	wages = 0
+	for role in C.STAFF:
+		counts[role] = 0
+		slots[role] = 0
+	for r in s.rooms.values():
+		expense += C.ROOMS[r.kind][2]*(1+0.2*(r.level-1))
+		for role in C.STAFF:
+			if C.STAFF[role][1] == r.kind:
+				slots[role] += capacity(r)
+		if r.scp and not r.broken and not s.locked.has(r.zone) and not r.scp in s.events and not r.scp in s.stolen:
+			income += C.OBJECTS[r.scp][3]
+		if r.scp:
+			expense += C.OBJECTS[r.scp][4]
+	for a in s.people:
+		if a.temp:
+			continue
+		counts[a.role] += 1
+		if a.hp > 0:
+			wages += C.STAFF[a.role][2]
+			if a.working and a.pos in s.rooms and not blocked(a.pos):
+				var r = s.rooms[a.pos]
+				if r.scp and not r.broken and r.scp not in s.events and r.scp not in s.stolen:
+					research += (C.RESEARCH if a.role == "science" else C.ASSIST)*s.rooms[a.home].level
+	income += research
+	expense += wages
+
+func agent(role, home, temp = false):
+	s.uid += 1
+	return {"id":s.uid,"role":role,"home":home,"pos":home,"next":home,"goal":home,"progress":0.0,
+	"hp":float(C.STAFF[role][4]),"temp":temp,"working":false,"wait":0.0,"cool":0.0,"shot":0.0,"facing":1}
+
+func staff(role, add = true) -> String:
+	var data = C.STAFF[role]
+	if add:
+		if s.cash < data[3]:
+			return "Не хватает средств"
+		for p in cells:
+			if s.rooms[p].kind != data[1]:
+				continue
+			var used = 0
+			for a in s.people:
+				if a.home == p:
+					used += 1
+			if used < capacity(s.rooms[p]):
+				s.cash -= data[3]
+				s.people.append(agent(role,p))
+				account()
+				return ""
+		return "Нужно свободное место • "+C.ROOMS[data[1]][0]
+	for i in range(s.people.size()-1,-1,-1):
+		var a = s.people[i]
+		if a.role == role and not a.temp and not blocked(a.pos):
+			s.people.remove_at(i)
+			account()
+			return ""
+	return "Нет доступных сотрудников"
+
+func locate(id):
+	for p in chambers:
+		if s.rooms[p].scp == id:
+			return p
+	return NONE
+
+func acquire(id, target = NONE) -> String:
+	var data = C.OBJECTS[id]
+	if locate(id) != NONE:
+		return "Уже в комплексе"
+	if s.cash < data[2]:
+		return "Не хватает средств"
+	for p in chambers:
+		var r = s.rooms[p]
+		if target in [NONE,p] and r.kind == data[0] and not r.scp and not blocked(p) and not r.broken and step(Vector2i.ZERO,p) != NONE:
+			r.scp = id
+			s.cash -= data[2]
+			s.stats.acquired += 1
+			account()
+			return ""
+	return "Нужна доступная камера "+data[0].to_upper()

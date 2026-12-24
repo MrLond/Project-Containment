@@ -1,23 +1,28 @@
-extends "res://scripts/ui.gd"
+extends "res://scripts/panels.gd"
 
-var sim = preload("res://scripts/sim.gd").new()
-var view = preload("res://scripts/view.gd").new()
-var hud := Control.new()
 var clock_label: Label
 var money_label: Label
+var flow: Label
 var speeds := []
+var autosave := 0.0
+var elapsed := 0.0
+var frozen := false
 
 func _ready():
 	TranslationServer.set_locale("ru")
 	view.sim = sim
 	add_child(view)
 	view.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	view.tapped.connect(select)
+	view.tapped.connect(select_cell)
 	hud.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(hud)
 	hud.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	resized.connect(layout)
 	layout()
+	if Save.restore() != null:
+		open_menu("start")
+	else:
+		message("Нажмите «Стройка» и поставьте камеру справа от шлюза")
 
 func layout():
 	if not is_node_ready():
@@ -27,30 +32,66 @@ func layout():
 		node.queue_free()
 	var area = safe_rect()
 	var top = bar(hud, Rect2(area.position,Vector2(area.size.x,60)))
-	label(top,"  ◈  УЗЕЛ  07   ",ICE,19)
+	button(top,"УЗЕЛ  07",open_menu.bind("system"),ICE,false)
 	clock_label = label(top,"",Color.WHITE,17,true)
-	money_label = label(top,"",GOLD,21,true)
+	money_label = label(top,"",GOLD,20,true)
+	flow = label(top,"",ICE,16,true)
 	speeds.clear()
 	for i in 4:
 		speeds.append(button(top,["Ⅱ","×1","×2","×3"][i],set_speed.bind(i),ICE,false))
+	var bottom = bar(hud,Rect2(area.position+Vector2(0,area.size.y-62),Vector2(area.size.x,62)))
+	for key in ["build","staff","scp","finance","control"]:
+		button(bottom,TITLES[key],open_menu.bind(key))
+	toast = label(hud,"",GOLD,16)
+	toast.position = area.position+Vector2(10,72)
+	toast.mouse_filter = MOUSE_FILTER_IGNORE
 	view.clamp_camera()
+	open_menu(page)
 	refresh()
 
 func set_speed(rate):
-	sim.s.speed = rate
+	if page not in ["start","end"]:
+		sim.s.speed = rate
 	refresh()
 
 func refresh():
-	clock_label.text = "День %02d   %02d:%02d" % [sim.day(),int(sim.s.time*24/60)%24,int(sim.s.time*24)%60]
-	money_label.text = "$ %d" % sim.s.cash
+	clock_label.text = "  День %02d   %02d:%02d" % [sim.day(),int(sim.s.time*24/60)%24,int(sim.s.time*24)%60]
+	money_label.text = money(sim.s.cash)
+	var net = sim.income-sim.expense
+	flow.text = "%+d $ / день" % net
+	flow.modulate = ICE if net >= 0 else RED
 	for i in 4:
-		speeds[i].modulate = Color.WHITE if i == sim.s.speed else Color("8898ad")
-
-func select(cell):
-	view.preview = cell
-	view.valid = not sim.s.rooms.has(cell)
-	view.queue_redraw()
+		speeds[i].modulate = Color.WHITE if i == sim.s.speed else Color("8291a3")
 
 func _process(delta):
-	sim.advance(minf(delta,0.5))
-	refresh()
+	if frozen or not is_instance_valid(clock_label):
+		return
+	if page not in ["start","end","new"]:
+		sim.advance(minf(delta,0.5))
+		autosave += delta
+		if autosave > 30:
+			save_game(false)
+	elapsed += delta
+	if elapsed > 0.15:
+		elapsed = 0
+		refresh()
+		if Time.get_ticks_msec() > until:
+			toast.text = ""
+
+func save_game(show = true):
+	autosave = 0
+	if page == "start" or not is_node_ready():
+		return
+	if not Save.write(sim.s):
+		message("Ошибка записи")
+	elif show:
+		message("Сохранено")
+
+func _notification(what):
+	if what in [NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_WM_CLOSE_REQUEST]:
+		frozen = true
+		if is_node_ready() and page != "new":
+			save_game(false)
+		view.touches.clear()
+	elif what in [NOTIFICATION_APPLICATION_RESUMED,NOTIFICATION_APPLICATION_FOCUS_IN]:
+		frozen = false

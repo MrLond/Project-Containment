@@ -1,26 +1,49 @@
-extends RefCounted
+extends "res://scripts/economy.gd"
 
 const STEP := 0.1
 const DAY := 60.0
-const LIMIT := Vector2i(16, 10)
-var s: Dictionary
 var carry := 0.0
+var rng := RandomNumberGenerator.new()
 
 func _init():
 	reset()
 
 func reset():
+	rng.randomize()
+	s = {"speed":1,"time":0.0,"cash":float(C.START),"uid":0,"rooms":{},"people":[],"locked":{},
+		"events":{},"raiders":[],"stolen":{},"alert":false,"siren":false,"eta":0.0,"stay":0.0,
+		"stats":{"peak":C.START,"acquired":0,"breaches":0,"deaths":0,"defended":0},
+		"debt":0.0,"loss":0.0,"end":"","training":[0,0,0],"seed_state":rng.state,"log":[]}
+	s.rooms[Vector2i.ZERO] = room("entry")
+	restore(s)
+	build(Vector2i(-1,0),"post")
+	build(Vector2i(1,0),"gate")
+	staff("guard")
+	s.cash = float(C.START)
+	account()
+
+func restore(state):
+	s = state
+	rng.state = s.seed_state
 	carry = 0
-	s = {"speed":1, "time":0.0, "cash":50000.0, "rooms":{Vector2i.ZERO:{"kind":"entry"}}}
+	rebuild()
+	account()
 
 func day() -> int:
 	return 1 + floori(s.time / DAY)
 
 func advance(delta: float):
-	carry += delta * s.speed
-	while carry + 0.000001 >= STEP:
+	if s.end or s.speed == 0:
+		return
+	carry += delta*s.speed
+	while carry+0.000001 >= STEP and not s.end:
 		carry -= STEP
 		tick()
 
 func tick():
-	s.time = snappedf(s.time + STEP, STEP)
+	s.time = snappedf(s.time+STEP, STEP)
+	if roundi(s.time*10)%10 == 0:
+		account()
+	s.cash += (income-expense)*STEP/DAY
+	s.stats.peak = maxf(s.stats.peak,s.cash)
+	s.seed_state = rng.state
