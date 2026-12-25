@@ -25,7 +25,10 @@ static func agent(m,id):
 			status="В кабине"
 		elif a.has("waiting"):
 			status="Ждёт лифт"
-		return "%s  /  №%03d\n%s   %d / %d\n\n%s  •  %s\nЦель  №%03d\n%s"%[m.C.STAFF[a.role][0],id,O.HEALTH[m.ops.health(m,a)],ceili(a.hp),m.ops.maximum(m,a),j.get("label",job),status,target,j.get("reason","")]
+		var info=""
+		if a.has("name"):
+			info="%s  •  класс %s  /  допуск %d\nКвалификация %d   •   опыт %d\nУсталость %d   •   стресс %d   •   голод %d\n"%[a.name,a.class_id,a.clearance,a.qualification,a.experience,a.fatigue,a.stress,a.hunger]
+		return info+"%s  /  №%03d\n%s   %d / %d\n\n%s  •  %s\nЦель  №%03d\n%s"%[m.C.STAFF[a.role][0],id,O.HEALTH[m.ops.health(m,a)],ceili(a.hp),m.ops.maximum(m,a),j.get("label",job),status,target,j.get("reason","")]
 	return "Сотрудник выбыл"
 
 static func room(m,p):

@@ -12,6 +12,8 @@ var incident: Button
 func _ready():
 	TranslationServer.set_locale("ru")
 	sim.notice.connect(message)
+	if not testing:
+		sim.start_site()
 	view.sim = sim
 	add_child(view)
 	view.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -127,6 +129,11 @@ func refresh():
 func _process(delta):
 	if frozen or not is_instance_valid(clock_label):
 		return
+	if page not in ["start","end","new"]:
+		var axis=Vector2(int(Input.is_physical_key_pressed(KEY_D))-int(Input.is_physical_key_pressed(KEY_A)),int(Input.is_physical_key_pressed(KEY_S))-int(Input.is_physical_key_pressed(KEY_W)))
+		if axis:
+			view.center+=axis.normalized()*delta*480/view.zoom
+			view.clamp_camera(false)
 	view.camera_frame(delta)
 	if page not in ["start","end","new"]:
 		sim.advance(minf(delta,0.5))
@@ -170,3 +177,19 @@ func _notification(what):
 		view.touches.clear()
 	elif what in [NOTIFICATION_APPLICATION_RESUMED,NOTIFICATION_APPLICATION_FOCUS_IN]:
 		frozen = false
+
+func _unhandled_key_input(event):
+	if not event.pressed or event.echo or page in ["start","new","end"]:
+		return
+	match event.keycode:
+		KEY_ESCAPE: close()
+		KEY_SPACE: set_speed(0 if sim.s.speed else 1)
+		KEY_1,KEY_2,KEY_3: set_speed(event.keycode-KEY_1+1)
+		KEY_B: open_menu("build")
+		KEY_P: open_menu("staff")
+		KEY_R: open_menu("research")
+		KEY_F: open_menu("finance")
+		KEY_C: open_menu("control")
+		KEY_F5: save_game()
+		KEY_HOME: view.focus_at(Vector2i.ZERO)
+		KEY_F3: open_menu("dev")

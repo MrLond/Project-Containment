@@ -1,6 +1,6 @@
 extends RefCounted
-const DEPTS={"admin":"Администрация","lab":"Исследования","contain":"Содержание","block":"Блок D","post":"Безопасность","clinic":"Медицина","shop":"Техническая служба"}
-const TYPES={"lab":"lab","block":"block","post":"post","barracks":"post","shelter":"post","clinic":"clinic","shop":"shop","gate":"post"}
+const DEPTS={"admin":"Администрация","lab":"Исследования","contain":"Содержание","block":"Блок D","post":"Безопасность","clinic":"Медицина","shop":"Техническая служба","dorm":"Быт"}
+const TYPES={"generator":"shop","backup":"shop","testlab":"lab","monitor":"post","response":"post","ward":"clinic","quarantine":"clinic","dorm":"dorm","canteen":"dorm","wash":"dorm","lounge":"dorm","lab":"lab","block":"block","post":"post","barracks":"post","shelter":"post","clinic":"clinic","shop":"shop","gate":"post"}
 const HEALTH=["Мёртв","Критическое","Тяжёлое ранение","Лёгкое ранение","Здоров"]
 const WEAR=["Исправно","Повреждено","Неисправно","Уничтожено"]
 const CRITICAL=0.20
@@ -21,7 +21,7 @@ const EXIT_TIME=1.0
 const BOARD_TIME=0.6
 const LOG_SIZE=60
 const ALARMS={"alert":"Общая тревога","breach":"Побег SCP","raid":"Нападение на базу"}
-const PRIORITY={"rescue":100,"escort":90,"evac":85,"care":75,"patient":75,"repair":65,"test":50,"return":40,"wait":10}
+const PRIORITY={"arrival":110,"needs":35,"project":55,"shift":20,"rescue":100,"escort":90,"evac":85,"care":75,"patient":75,"repair":65,"test":50,"return":40,"wait":10}
 
 # Scientists, guards, class D, equipment room, remote, prep, run, record, points, injury risk, minimum chamber level, result.
 const PROTOCOLS={

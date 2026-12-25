@@ -23,7 +23,7 @@ func neighbors(p, kind, skip = NONE) -> Array:
 	var result = []
 	for v in [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
 		var q = p+v
-		if q != skip and q in s.rooms and (v.y == 0 or (kind == "lift" and s.rooms[q].kind == "lift")):
+		if q != skip and q in s.rooms and (v.y == 0 or (kind in ["lift","stairs"] and s.rooms[q].kind == kind)):
 			result.append(q)
 	return result
 

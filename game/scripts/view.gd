@@ -196,6 +196,9 @@ func _draw():
 				var id=r.scp if not r.scp in s.stolen else ""
 				var key=id if id else r.kind
 				draw_texture(art.frames[key][r.id%2+int(alarm)*2],base)
+				if r.kind=="stairs":
+					for step in 13:
+						draw_rect(Rect2(base+Vector2(12+step*8,60-step*4),Vector2(10,4)),Color("b8bca9"))
 				if id:
 					machine(base,id,id in s.events or (id=="914" and p in busy),id in s.events)
 				if r.get("isolated",false):

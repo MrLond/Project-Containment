@@ -8,6 +8,8 @@ const Response = preload("res://scripts/response.gd")
 const Work = preload("res://scripts/work.gd")
 const Session = preload("res://scripts/session.gd")
 const Raid = preload("res://scripts/raid.gd")
+const K=preload("res://data/core.gd")
+const Roster=preload("res://scripts/roster.gd")
 var ops=preload("res://scripts/dispatch.gd").new()
 const STEP := 0.1
 const DAY := 60.0
@@ -48,6 +50,30 @@ func restore(state):
 	ops.init(self)
 	restored.emit()
 
+func start_site():
+	reset()
+	s.cash=100000
+	for kind in ["lab","shop","generator","dorm","canteen","control"]:
+		build(Vector2i(1-cells.size(),0),kind)
+	build(Vector2i(2,0),"safe")
+	build(Vector2i(3,0),"gate")
+	staff("engineer")
+	staff("science")
+	acquire("500")
+	s.cash=float(C.START)
+	enable_core()
+	restored.emit()
+
+func enable_core():
+	s.merge({"core":true,"candidate":s.uid,"science":0,"projects":{},"trust":K.TRUST,"orders":{},"knowledge":{},"recovery":0.0})
+	for a in s.people:
+		if a.role=="mtf" and not a.temp:
+			a.role="rapid"
+			a.hp=minf(a.hp,C.STAFF.rapid[4])
+		a.merge(Roster.profile(self,a.role,a.id))
+	ops.init(self)
+	account()
+
 func day() -> int:
 	return 1 + floori(s.time / DAY)
 
@@ -62,6 +88,8 @@ func advance(delta: float):
 func tick():
 	s.time = snappedf(s.time+STEP, STEP)
 	if roundi(s.time*10)%10 == 0:
+		if s.get("core",false):
+			Roster.vitals(self)
 		account()
 		Response.upkeep(self)
 		if int(s.time) >= 75 and int(s.time)%30 == 15:
@@ -76,7 +104,7 @@ func tick():
 	ops.tick(self)
 	var assigned=s.tasks
 	for a in s.people:
-		if a.has("ride"):
+		if a.has("ride") or (s.get("core",false) and Roster.step(self,a)):
 			continue
 		if (a.id not in assigned or not ops.execute(self,a)) and not Response.respond(self,a):
 			Work.duty(self,a)

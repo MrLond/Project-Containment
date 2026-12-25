@@ -7,7 +7,8 @@ const Save = preload("res://scripts/save.gd")
 const Inspect=preload("res://scripts/inspection.gd")
 var live: Label
 var person_id=0
-const TITLES = {"person":"Сотрудник","research":"Исследования","journal":"Сводка","dept":"Сектор","build":"Стройка","modules":"Модули","staff":"Персонал","scp":"Архив SCP","finance":"Финансы","control":"Управление","system":"Дирекция","start":"УЗЕЛ 07   /   Архив","new":"Новая партия","room":"Модуль","place":"Установка","remove":"Снос","end":"Связь потеряна","card":"Досье объекта","dev":"Отладка","credits":"Источники"}
+var hiring=""
+const TITLES = {"hire":"Кандидаты","person":"Сотрудник","research":"Исследования","journal":"Сводка","dept":"Сектор","build":"Стройка","modules":"Модули","staff":"Персонал","scp":"Архив SCP","finance":"Финансы","control":"Управление","system":"Дирекция","start":"УЗЕЛ 07   /   Архив","new":"Новая партия","room":"Модуль","place":"Установка","remove":"Снос","end":"Связь потеряна","card":"Досье объекта","dev":"Отладка","credits":"Источники"}
 var sim = preload("res://scripts/sim.gd").new()
 var view = preload("res://scripts/view.gd").new()
 var hud := Control.new()
@@ -137,9 +138,10 @@ func select_cell(cell):
 func start(fresh):
 	var state = Save.restore() if not fresh else null
 	if fresh:
-		sim.reset()
+		sim.start_site()
 	elif state != null:
 		sim.restore(state)
+		sim.enable_core()
 	else:
 		message("Нет исправного сохранения")
 		return
@@ -242,7 +244,7 @@ func content(key):
 			if key == "system":
 				action("Авторы",open_menu.bind("credits"))
 			note("Стройте камеры рядом со шлюзом. Выберите камеру и запросите объект. Для нового этажа соедините два лифта по вертикали.")
-			note("Перетащите карту одним пальцем. Масштаб меняется двумя пальцами или колесом мыши.")
+			note("WASD / мышь — камера, колесо — масштаб. Пробел — пауза, 1–3 — скорость. B / P / R / F / C — стройка, персонал, исследования, финансы, управление. F5 — сохранить.")
 		"credits":
 			var f = FileAccess.open("res://ATTRIBUTION.md",FileAccess.READ)
 			if f:
@@ -309,9 +311,16 @@ func content(key):
 			note("Снести модуль №%d? Возврат %s" % [s.rooms[chosen].id,money(C.ROOMS[s.rooms[chosen].kind][1]*C.REFUND)])
 			action("Подтвердить снос",func(): done(sim.demolish(chosen),"","Модуль снят"),RED)
 			action("Отмена",open_menu.bind("room"))
+		"hire":
+			for i in 3:
+				var candidate=sim.Roster.profile(sim,hiring,s.candidate+i)
+				note("%s  •  квалификация %d\nДопуск %d  /  класс %s  /  смена %d"%[candidate.name,candidate.qualification,candidate.clearance,candidate.class_id,candidate.shift+1])
+				action("Нанять  •  "+money(C.STAFF[hiring][3]),func(): done(sim.Roster.hire(sim,hiring,i),"staff"))
+			action("Назад",open_menu.bind("staff"))
 		"staff":
 			for role in C.STAFF:
-				staff_line(role)
+				if role!="mtf":
+					staff_line(role)
 			note("Подготовка охраны   /   "+money(C.TRAIN),GOLD)
 			for i in 3:
 				train_line(i)
@@ -356,7 +365,7 @@ func staff_line(role):
 	note("%s   %d / %d    •    $%d в день" % [data[0],sim.counts[role],sim.slots[role],data[2]])
 	var line = row()
 	button(line,"−",func(): done(sim.staff(role,false),"staff"),RED,false)
-	button(line,"Нанять   "+money(data[3]),func(): done(sim.staff(role),"staff"))
+	button(line,"Нанять   "+money(data[3]),func(): hiring=role; open_menu("hire"))
 
 func room_info():
 	var r = sim.s.rooms[chosen]

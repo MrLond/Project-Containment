@@ -33,7 +33,7 @@ func reset_fx():
 func sprite(role,id,frame,pos,facing=1):
 	var region = Rect2(frame*26,(art.actors[role]*3+id%3)*26,26,26)
 	var dst=Rect2(pos-Vector2(12,25),Vector2(facing*26,26))
-	draw_texture_rect_region(SPRITES,dst,region)
+	draw_texture_rect_region(SPRITES,dst,region,{"rapid":Color("96caff"),"admin":Color("d4b8ff"),"service":Color("85e8bd"),"keeper":Color("ffd083")}.get(role,Color.WHITE))
 
 func landscape():
 	var roof=sim.top_floor*77-38
@@ -49,6 +49,9 @@ func landscape():
 			draw_texture_rect(art.sky[i],Rect2(edge,roof-260,-2450,260),false)
 		draw_texture(art.terrain[i],Vector2(x,roof))
 		draw_texture(art.sky[i],Vector2(x,roof-260))
+	if sim.s.get("core",false):
+		var night=clampf(cos(motion.clock*TAU/sim.DAY)+0.25,0,1)
+		draw_rect(Rect2(-span.x,roof-260,span.x*2,260),Color(0.03,0.08,0.2,0.62*night))
 	if sim.s.raiders or sim.s.alert:
 		var beacon=Color("ff6433") if int(motion.clock*4)%2 else Color("692218")
 		draw_rect(Rect2(-24,roof-79,48,3),beacon)

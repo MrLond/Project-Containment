@@ -40,10 +40,18 @@ func account():
 
 func agent(role, home, temp = false):
 	s.uid += 1
-	return {"id":s.uid,"role":role,"home":home,"pos":home,"next":home,"goal":home,"progress":0.0,
+	var person={"id":s.uid,"role":role,"home":home,"pos":home,"next":home,"goal":home,"progress":0.0,
 	"hp":float(C.STAFF[role][4]+(30*s.training[1] if role == "guard" else 0)),"temp":temp,"working":false,"wait":0.0,"cool":0.0,"shot":0.0,"facing":1}
 
+	if s.get("core",false):
+		person.merge(RosterData.profile(self,role,s.uid))
+	return person
+
+const RosterData=preload("res://scripts/roster.gd")
+
 func staff(role, add = true) -> String:
+	if s.get("core",false) and role=="mtf":
+		return "МОГ вызывается через центр управления"
 	var data = C.STAFF[role]
 	if add:
 		if s.cash < data[3]:

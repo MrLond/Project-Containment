@@ -20,8 +20,12 @@ func _init():
 	super()
 	for kind in ROOMS:
 		tiles[kind] = frames[kind][0]
+	for kind in preload("res://data/core.gd").SKINS:
+		frames[kind]=frames[preload("res://data/core.gd").SKINS[kind]]
+		tiles[kind]=frames[kind][0]
 	for role in ["guard","mtf","raid","science","d","doctor","engineer"]:
 		actors[role]=actors.size()
+	actors.merge({"rapid":1,"admin":3,"service":6,"keeper":0})
 
 func glyph(key):
 	var img = Image.create_empty(22,18,false,Image.FORMAT_RGBA8)

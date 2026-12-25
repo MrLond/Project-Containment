@@ -164,10 +164,10 @@ func track(m,a,initial=false) -> Pose:
 	pose.end=pose.start.move_toward(goal,limit)
 	var dx=pose.end.x-pose.start.x
 	var vertical=absf(pose.end.y-pose.start.y)>0.01
-	var armed=a.role in ["guard","mtf","raid"]
+	var armed=a.role in ["guard","rapid","mtf","raid"]
 	var emergency=m.s.alert or m.s.events or m.s.raiders
 	pose.running=street or (emergency and (armed or a.goal==a.home)) or a.role=="mtf"
-	pose.cycles=0.0 if vertical else absf(dx)/(RUN_STRIDE if pose.running else WALK_STRIDE)
+	pose.cycles=absf(pose.end.y-pose.start.y)/WALK_STRIDE if vertical and m.s.rooms[a.pos].kind=="stairs" else 0.0 if vertical else absf(dx)/(RUN_STRIDE if pose.running else WALK_STRIDE)
 	pose.direction=int(signf(dx)) if pose.cycles>0 else a.facing
 	var mode=0
 	if a.shot>0 and pose.cycles==0:

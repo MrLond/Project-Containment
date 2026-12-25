@@ -12,7 +12,7 @@ static func travel(m, a, speed: float,safe=false):
 			a.goal = a.pos
 			a.wait = 1.0
 			return
-		if q.y!=a.pos.y:
+		if q.y!=a.pos.y and m.s.rooms[a.pos].kind=="lift":
 			m.lifts.call_car(m,a,q,safe)
 			return
 		a.next = q

@@ -1,0 +1,86 @@
+extends RefCounted
+const K=preload("res://data/core.gd")
+
+static func profile(m,role,index):
+	var level=1+index%3
+	return {"name":K.NAMES[index%K.NAMES.size()]+" "+["А.","В.","С.","Д.","Е."][int(index/3.0)%5],"qualification":level,"specialty":m.C.STAFF[role][0],"clearance":mini(4,K.CLEARANCE.get(role,2)+int(level==3 and role!="d")),"class_id":"D" if role=="d" else "B" if role=="admin" else "C","experience":0.0,"expertise":{},"fatigue":0.0,"stress":0.0,"hunger":0.0,"hygiene":0.0,"shift":index%3}
+
+static func hire(m,role,index):
+	if role=="mtf" or role not in m.C.STAFF or index not in range(3):
+		return "Нет такого кандидата"
+	var result=m.staff(role)
+	if result:
+		return result
+	var a=m.s.people.back()
+	a.merge(profile(m,role,m.s.candidate+index),true)
+	m.s.candidate+=3
+	a.pos=Vector2i.ZERO
+	a.next=a.pos
+	a.approach=K.INTAKE
+	m.ops.dirty=true
+	return ""
+
+static func step(m,a):
+	if a.get("approach",0)>0:
+		a.approach=maxf(0,a.approach-m.STEP)
+		if a.approach==0:
+			m.ops.dirty=true
+		return true
+	if a.working:
+		a.experience+=m.STEP
+	return false
+
+static func vitals(m):
+	for a in m.s.people:
+		if a.temp or a.role=="d" or a.hp<=0 or a.get("approach",0)>0:
+			continue
+		var strain=1.0 if int(m.s.time/20.0)%3==a.shift else 0.65
+		for key in K.NEEDS:
+			var change=strain if key!="stress" else 2.0 if m.s.alert or a.pos in m.danger else 0.3
+			a[key]=minf(100,a[key]+change)
+
+static func plan(m,d):
+	for a in d.people.values():
+		if a.id in d.jobs or a.temp or a.role=="d" or a.get("approach",0)>0 or a.hp<=0:
+			continue
+		if m.s.alert or m.s.events or m.s.raiders:
+			continue
+		var choice=""
+		var urgency=1.0
+		var dest=m.NONE
+		for key in K.NEEDS:
+			var need=K.NEEDS[key]
+			var score=a[key]/(need[2]+a.shift*3)
+			if score<urgency:
+				continue
+			for p in d.facilities.get(need[0],[]):
+				if d.used.get(p,0)<m.capacity(m.s.rooms[p]) and d.reachable(m,a.pos,p):
+					choice=key
+					dest=p
+					urgency=score
+					break
+		if choice:
+			d.reserve(dest,m.capacity(m.s.rooms[dest]))
+			d.assign(a,"needs",dest,K.NEEDS[choice][1],choice)
+		elif a.role in ["service","admin","keeper","rapid"]:
+			var p=a.home
+			if a.role=="keeper" and m.chambers:
+				var q=m.chambers[int(m.s.time/12.0)%m.chambers.size()]
+				if d.reachable(m,a.pos,q):
+					p=q
+			d.assign(a,"shift",p,{"admin":"Отчётность","service":"Обслуживание","keeper":"Проверка условий","rapid":"Дежурство ГБР"}[a.role])
+
+static func perform(m,d,a,j):
+	if j.type=="needs":
+		if m.s.rooms[a.pos].broken or not m.s.rooms[a.pos].get("powered",true):
+			d.dirty=true
+			return
+		a.working=true
+		var k=j.target
+		a[k]=maxf(0,a[k]-m.STEP*100/K.NEEDS[k][3])
+		if a[k]<=0:
+			d.dirty=true
+	elif j.type=="shift":
+		a.working=a.role!="rapid" and m.s.rooms[a.pos].get("powered",true)
+		if a.working and a.role=="keeper":
+			m.s.rooms[a.pos].inspected=m.s.time

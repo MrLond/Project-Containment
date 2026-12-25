@@ -90,7 +90,10 @@ func prepare(m):
 		if a.hp<=0:
 			continue
 		people[a.id]=a
-		if a.role!="guard" and a.role!="mtf":
+		if a.get("approach",0)>0:
+			assign(a,"arrival",Vector2i.ZERO,"Прибытие к КПП")
+			continue
+		if a.role not in ["guard","rapid","mtf"]:
 			civilians.append(a)
 		if a.hp<maximum(m,a):
 			injured.append(a)
@@ -141,6 +144,8 @@ func plan(m):
 	Services.patients(m,self)
 	Research.plan(m,self)
 	Services.repairs(m,self)
+	if m.s.get("core",false):
+		m.Roster.plan(m,self)
 	for a in civilians:
 		if a.role in ["doctor","engineer"]:
 			assign(a,"wait",a.home,"Дежурство",0,"Нет доступных заявок")
@@ -163,6 +168,8 @@ func execute(m,a):
 		return true
 	if arrived(a,a.goal):
 		Services.perform(m,self,a,j)
+		if m.s.get("core",false):
+			m.Roster.perform(m,self,a,j)
 		if j.type=="test" and m.s.study:
 			a.working=m.s.study.stage in [2,3,4] and a.role!="guard"
 		j.status="На месте"
