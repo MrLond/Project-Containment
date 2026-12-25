@@ -70,7 +70,7 @@ func pick(m,role,p,exclude=[]):
 	var result=null
 	var best=INF
 	for a in free.get(role,[]):
-		if a.id in jobs or a.id in exclude or health(m,a)<4:
+		if a.id in jobs or a.id in exclude or health(m,a)<(3 if role in ["engineer","doctor"] else 4):
 			continue
 		var d=a.pos.distance_squared_to(p)
 		if d<best and reachable(m,a.pos,p):
@@ -143,6 +143,8 @@ func plan(m):
 	Security.plan(m,self)
 	Services.patients(m,self)
 	Research.plan(m,self)
+	if m.s.get("core",false):
+		m.Containment.daily(m,self)
 	Services.repairs(m,self)
 	if m.s.get("core",false):
 		m.Infra.plan(m,self)
@@ -171,6 +173,10 @@ func execute(m,a):
 		Services.perform(m,self,a,j)
 		if m.s.get("core",false):
 			m.Roster.perform(m,self,a,j)
+			if j.type=="feeding":
+				m.s.rooms[a.pos].fed=m.s.time
+				a.returning=true
+				dirty=true
 			if j.type=="project":
 				m.Infra.perform(m,a,j)
 		if j.type=="test" and m.s.study:

@@ -8,6 +8,7 @@ const Response = preload("res://scripts/response.gd")
 const Work = preload("res://scripts/work.gd")
 const Session = preload("res://scripts/session.gd")
 const Raid = preload("res://scripts/raid.gd")
+const Containment=preload("res://scripts/containment.gd")
 const Foundation=preload("res://scripts/foundation.gd")
 const K=preload("res://data/core.gd")
 const Roster=preload("res://scripts/roster.gd")
@@ -66,7 +67,11 @@ func start_site():
 	restored.emit()
 
 func enable_core():
-	s.merge({"core":true,"candidate":s.uid,"science":0,"projects":{},"trust":K.TRUST,"orders":{},"knowledge":{},"recovery":0.0})
+	s.merge({"core":true,"hot":{},"candidate":s.uid,"science":0,"projects":{},"trust":K.TRUST,"orders":{},"knowledge":{},"recovery":0.0})
+	if s.alarm_mode in ["breach","raid"]:
+		Response.set_alarm(self,"")
+	for e in s.events.values():
+		e.merge({"cause":"Прежний инцидент"})
 	for a in s.people:
 		if a.role=="mtf" and not a.temp:
 			a.role="rapid"
@@ -95,17 +100,22 @@ func tick():
 			Roster.vitals(self)
 			Infra.power(self)
 			Foundation.orders(self)
+			Containment.check(self)
 		account()
 		Response.upkeep(self)
-		if int(s.time) >= 75 and int(s.time)%30 == 15:
+		if not s.get("core",false) and int(s.time) >= 75 and int(s.time)%30 == 15:
 			Inc.check(self)
 		if int(s.time)>=120 and int(s.time)%60==0:
 			ops.Services.wear(self)
-			Raid.attempt(self)
+			if not s.get("core",false) or (s.stats.acquired>1 and rng.randf()<0.22):
+				Raid.attempt(self)
 	Response.dispatch(self)
 	Raid.tick(self)
 	Inc.tick(self)
-	Response.review_alarm(self)
+	if s.get("core",false):
+		Containment.detect(self)
+	else:
+		Response.review_alarm(self)
 	ops.tick(self)
 	var assigned=s.tasks
 	for a in s.people:

@@ -45,7 +45,7 @@ static func request(m,id):
 	return ""
 
 static func eligible(m,d,p):
-	return p in m.s.rooms and not m.s.rooms[p].broken and m.s.rooms[p].get("powered",true) and not m.blocked(p) and not m.s.alert and p not in d.unsafe
+	return p in m.s.rooms and not m.s.rooms[p].broken and m.s.rooms[p].get("powered",true) and not m.blocked(p) and not m.s.alert and p.y not in m.s.get("hot",{}) and p not in d.unsafe
 
 static func start(m,d,id):
 	var s=m.s
@@ -170,6 +170,8 @@ static func plan(m,d):
 		var victim=d.people[t.subject if t.subject else t.members[0]]
 		var damage=victim.hp if victim.role=="d" and m.rng.randf()<O.SEVERE_RISK else O.DAMAGE
 		d.Services.harm(m,victim,damage,"Эксперимент")
+		if s.get("core",false) and lead.stress>65 and not s.knowledge.get(t.id,0):
+			m.Inc.breach(m,t.id,"Ошибка в ходе первого исследования")
 		if victim.hp<=0:
 			close(m,d,false,"Потеря испытуемого")
 			return

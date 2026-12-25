@@ -26,14 +26,14 @@ static func plan(m,d):
 	var s=m.s
 	var evac=[]
 	for a in d.civilians:
-		var urgent=s.alert or a.pos in d.unsafe or a.next in d.unsafe
+		var urgent=s.alert or a.pos.y in s.get("hot",{}) or a.home.y in s.get("hot",{}) or a.pos in d.unsafe or a.next in d.unsafe
 		if a.role=="d":
 			if urgent or m.s.rooms[a.home].broken or (a.get("returning",false) and not s.study):
 				prisoner(m,d,a)
 			continue
-		if a.role in ["doctor","engineer"] and not s.alert and a.pos not in d.unsafe and a.next not in d.unsafe:
+		if a.role in ["doctor","engineer"] and (s.get("core",false) or not s.alert) and a.pos not in d.unsafe and a.next not in d.unsafe:
 			continue
-		if urgent:
+		if urgent and not (s.get("core",false) and d.health(m,a)<4 and a.pos not in d.unsafe):
 			evac.append(a)
 	evac.sort_custom(func(a,b):return a.hp/d.maximum(m,a)<b.hp/d.maximum(m,b))
 	for a in evac:

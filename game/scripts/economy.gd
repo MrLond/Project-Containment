@@ -96,6 +96,8 @@ func acquire(id, target = NONE) -> String:
 		var matches=preload("res://scripts/foundation.gd").suitable(self,r,id) if s.get("core",false) else r.kind==data[0]
 		if target in [NONE,p] and matches and not r.scp and not blocked(p) and not r.broken and step(Vector2i.ZERO,p) != NONE:
 			r.scp = id
+			r.fed=s.time
+			r.fault=""
 			s.cash -= data[2]
 			s.stats.acquired += 1
 			account()

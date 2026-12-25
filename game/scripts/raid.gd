@@ -18,6 +18,8 @@ static func launch(m):
 	if goal == m.NONE:
 		return "Нет доступной цели"
 	m.s.escaped = false
+	if m.s.get("core",false) and m.s.speed>1:
+		m.s.speed=1
 	for i in mini(6,2+floori(m.day()/6.0)):
 		var a = m.agent("guard",Vector2i.ZERO)
 		a.role = "raid"
@@ -70,7 +72,7 @@ static func tick(m):
 			continue
 		var enemy = null
 		for unit in s.people:
-			if not unit.has("ride") and unit.role in ["guard","mtf"] and unit.hp>0 and (unit.pos==a.pos or (unit.pos in m.links[a.pos] and unit.pos.y==a.pos.y and m.blocked(unit.pos)==m.blocked(a.pos))):
+			if not unit.has("ride") and unit.role in ["guard","rapid","mtf"] and unit.hp>0 and (unit.pos==a.pos or (unit.pos in m.links[a.pos] and unit.pos.y==a.pos.y and m.blocked(unit.pos)==m.blocked(a.pos))):
 				enemy = unit
 				break
 		if enemy:
@@ -100,6 +102,9 @@ static func tick(m):
 					s.stolen.erase(a.loot)
 					s.escaped = true
 					s.loss += 24.0
+					if s.get("core",false):
+						s.trust=maxi(0,s.trust-15)
+						m.Foundation.issue(m)
 					Inc.log_event(m,"Похищен SCP-"+a.loot)
 				s.raiders.remove_at(i)
 				continue

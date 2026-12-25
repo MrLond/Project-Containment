@@ -6,14 +6,20 @@ static func log_event(m,text):
 		m.s.log.pop_back()
 	m.notice.emit(text)
 
-static func breach(m,id):
+static func breach(m,id,cause="Ручной запуск"):
+
 	var p = m.locate(id)
 	if p == m.NONE or id in m.s.events or id in m.s.stolen:
 		return "Объект недоступен"
-	m.s.events[id] = {"id":id,"pos":p,"home":p,"prev":m.NONE,"age":0.0,"delay":1.5,"amount":float(m.C.OBJECTS[id][7]),"spread":[p]}
+	m.s.events[id] = {"id":id,"cause":cause,"pos":p,"home":p,"prev":m.NONE,"age":0.0,"delay":1.5,"amount":float(m.C.OBJECTS[id][7]),"spread":[p]}
 	m.s.stats.breaches += 1
+	if m.s.get("core",false):
+		m.s.trust=maxi(0,m.s.trust-4)
+		if m.s.speed>1:
+			m.s.speed=1
 	m.account()
-	log_event(m,"Зона %d  /  нарушение SCP-%s" % [m.s.rooms[p].zone,id])
+	if not m.s.get("core",false):
+		log_event(m,"Зона %d  /  нарушение SCP-%s" % [m.s.rooms[p].zone,id])
 	return ""
 
 static func risk(m,id):
@@ -43,6 +49,9 @@ static func tick(m):
 		e.delay -= m.STEP
 		if e.amount <= 0:
 			m.s.events.erase(id)
+			if m.s.get("core",false):
+				m.s.trust=mini(100,m.s.trust+2)
+				m.s.rooms[e.home].fed=m.s.time
 			m.account()
 			log_event(m,"Восстановлено содержание SCP-"+id)
 			continue

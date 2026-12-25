@@ -45,6 +45,10 @@ static func room(m,p):
 	var problems=[]
 	if m.ops.used.has("study"+str(p)):
 		problems.append("Резерв исследования")
+	if r.get("fault",""):
+		problems.append(r.fault)
+	if r.scp in m.s.events:
+		problems.append(m.s.events[r.scp].get("cause","ЧС"))
 	if r.wear:
 		problems.append("Нужен инженер")
 	if p in m.danger:

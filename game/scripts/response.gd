@@ -4,9 +4,11 @@ const Inc = preload("res://scripts/incidents.gd")
 
 static func command(m,key,zone=0):
 	var s = m.s
-	if not m.controls:
+	if not m.controls and not (key=="alert" and s.alert):
 		return "Нет центра управления"
 	m.ops.dirty=true
+	if s.get("core",false) and key in ["breach","raid"]:
+		return "Локальная тревога включается автоматически"
 	match key:
 		"alert","breach","raid":
 			if key==s.alarm_mode:
@@ -33,7 +35,9 @@ static func command(m,key,zone=0):
 		"siren":
 			s.siren=not s.siren
 		"call":
-			if s.eta > 0 or s.stay > 0:
+			if s.get("core",false) and not s.events and not s.raiders:
+				return "Нет активной угрозы"
+			if s.eta > 0 or s.stay > 0 or s.people.any(func(unit): return unit.temp):
 				return "Отряд уже направлен"
 			if s.cash < m.C.CALL:
 				return "Недостаточно средств"
@@ -83,8 +87,18 @@ static func dispatch(m):
 			Inc.log_event(m,"Прибыла Эпсилон-11")
 	elif s.stay > 0:
 		s.stay -= m.STEP
-		if s.stay <= 0:
+		if s.get("core",false) and not s.events and not s.raiders:
+			s.stay=0
+		if s.stay <= 0 and not s.get("core",false):
 			s.people = s.people.filter(func(a): return not a.temp)
+
+	if s.get("core",false):
+		for i in range(s.people.size()-1,-1,-1):
+			var a=s.people[i]
+			if a.hp<=0 and a.get("dead",false) or a.temp and s.stay<=0 and m.ops.arrived(a,Vector2i.ZERO):
+				s.people.remove_at(i)
+				m.ops.dirty=true
+				m.account()
 
 static func damage(m,a):
 	if a.hp > 0:
@@ -97,7 +111,7 @@ static func damage(m,a):
 		a.wait = 8.0
 		m.s.stats.deaths += 1
 	a.wait -= m.STEP
-	if a.role!="d" and not a.temp and a.wait <= 0 and m.s.cash >= m.C.STAFF[a.role][3]:
+	if not m.s.get("core",false) and a.role!="d" and not a.temp and a.wait <= 0 and m.s.cash >= m.C.STAFF[a.role][3]:
 		m.s.cash -= m.C.STAFF[a.role][3]
 		a.erase("cause")
 		a.merge(m.agent(a.role,a.home),true)
@@ -113,9 +127,13 @@ static func respond(m,a):
 	var s = m.s
 	if damage(m,a):
 		return true
+	if a.temp and s.get("core",false) and s.stay<=0:
+		a.goal=Vector2i.ZERO
+		m.Work.travel(m,a,1.3)
+		return true
 	if not s.events and not s.raiders and not s.alert:
 		return false
-	var armed = a.role in ["guard","mtf"]
+	var armed = a.role in ["guard","rapid","mtf"]
 	var target
 	var nearest = INF
 	var intercept=false
@@ -123,23 +141,25 @@ static func respond(m,a):
 		if enemy.has("ride") or not armed or enemy.hp<=0 or enemy.get("approach",0)>0:
 			continue
 		var dist = a.pos.distance_to(enemy.pos)
-		var carrier=s.alarm_mode=="raid" and not enemy.get("loot","").is_empty()
+		var carrier=(s.get("core",false) or s.alarm_mode=="raid") and not enemy.get("loot","").is_empty()
 		if (carrier and not intercept or carrier==intercept and dist<nearest) and reachable(m,a,enemy.pos):
 			intercept=carrier
 			nearest = dist
 			target = enemy
 	# During an assault, intercept at the checkpoint even before first contact.
-	if armed and s.alarm_mode=="raid" and not target and s.raiders.any(func(unit): return unit.get("approach",0)>0) and reachable(m,a,Vector2i.ZERO):
+	if armed and (s.alarm_mode=="raid" or s.get("core",false) and a.role=="guard") and not target and s.raiders.any(func(unit): return unit.get("approach",0)>0) and reachable(m,a,Vector2i.ZERO):
 		a.working=false
 		a.wait=0
 		a.goal=Vector2i.ZERO
 		m.Work.travel(m,a,1.4)
 		return true
-	var prefer_scp=armed and s.alarm_mode=="breach"
+	var prefer_scp=armed and (s.alarm_mode=="breach" or s.get("core",false) and a.role in ["rapid","mtf"])
 	if prefer_scp:
 		nearest=INF
 	for e in s.events.values():
-		if armed and s.alarm_mode=="raid" and target:
+		if s.get("core",false) and not e.get("detected",false):
+			continue
+		if armed and (s.alarm_mode=="raid" or s.get("core",false) and a.role=="guard") and target:
 			break
 		var behavior = m.C.OBJECTS[e.id][6]
 		if not armed and behavior != "cure" and not (behavior == "cake" and a.role == "d"):
@@ -160,7 +180,7 @@ static func respond(m,a):
 	var shooting = target.has("hp") or m.C.OBJECTS[target.id][6] == "ball"
 	var in_range = a.pos == a.goal or (shooting and armed and a.pos.y==a.goal.y and a.goal in m.links[a.pos] and m.blocked(a.pos)==m.blocked(a.goal))
 	if not in_range:
-		var boost = 1.4 if s.alert else 1.0
+		var boost = 1.4 if s.alert or a.role=="rapid" and s.get("response",false) else 1.0
 		m.Work.travel(m,a,m.C.STAFF[a.role][5]*boost*(1+0.22*s.training[2]))
 	elif a.cool<=0:
 		a.cool = 0.75
@@ -179,6 +199,8 @@ static func respond(m,a):
 
 static func upkeep(m):
 	var s = m.s
+	if s.get("core",false):
+		return
 	var heal = m.locate("500")
 	if heal != m.NONE and not m.blocked(heal) and "500" not in s.events and "500" not in s.stolen:
 		for a in s.people:

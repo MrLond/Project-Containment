@@ -369,14 +369,18 @@ func content(key):
 		"control":
 			action("Оценка и журнал",open_menu.bind("journal"),GOLD)
 			if not sim.controls:
+				if s.alert:
+					action("Отбой общей тревоги",command.bind("alert"),RED)
 				note("Для ручного реагирования постройте центр управления. Охрана действует автоматически.")
 			else:
 				action("Световая сирена   "+("ВКЛ" if s.siren else "ВЫКЛ"),command.bind("siren"))
 				for code in sim.ops.O.ALARMS:
+					if code!="alert" and s.get("core",false):
+						continue
 					alarm_buttons[code]=action(sim.ops.O.ALARMS[code],command.bind(code),RED)
 				refresh_alarms()
 				action("Вызвать МОГ  •  "+money(C.CALL),command.bind("call"))
-				note("Побег SCP — вернуть объект под контроль. Нападение — защитить КПП и перехватить похитителя. Спецтревоги доступны при угрозе и снимаются автоматически.")
+				note("Локальная тревога на этаже включается автоматически. Общая останавливает опыты и стройку. МОГ доступна при ЧС.")
 				note("Эпсилон-11 «Девятихвостая лиса»\nПрибытие через 10 с, смена 65 с.")
 				var zones = []
 				for p in sim.cells:

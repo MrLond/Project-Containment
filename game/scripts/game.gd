@@ -114,6 +114,8 @@ func refresh():
 	if s.debt > 0 or s.loss>1:
 		incident.visible = true
 		status += "   " + ("Долг   %d с" % ceili(120-s.debt) if s.debt>0 else "Риск %d%%" % int(s.loss/1.2))
+	if s.get("hot",{}) and not s.alert:
+		status="ЛОКАЛЬНАЯ   /   "+status
 	if s.alert:
 		status=sim.ops.O.ALARMS[s.alarm_mode].to_upper()+("   /   "+status if status else "")
 	incident.text = status

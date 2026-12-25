@@ -34,19 +34,19 @@ static func patients(m,d):
 	for a in injured:
 		if a.id in d.jobs:
 			continue
-		if m.s.alert and a.role not in ["guard","mtf"]:
+		if m.s.alert and not m.s.get("core",false) and a.role not in ["guard","mtf"]:
 			continue
 		var h=d.health(m,a)
 		var bed=m.NONE
 		var dist=INF
-		for p in d.facilities.get("clinic",[]):
-			if d.used.get(p,0)>=m.capacity(m.s.rooms[p]) or m.s.alert:
+		for p in d.facilities.get("clinic",[])+d.facilities.get("ward",[])+(d.facilities.get("quarantine",[]) if a.get("cause","")=="Нарушение содержания" else []):
+			if d.used.get(p,0)>=m.capacity(m.s.rooms[p]) or (m.s.alert and not m.s.get("core",false)):
 				continue
 			if p.distance_squared_to(a.pos)<dist and d.reachable(m,a.pos,p):
 				bed=p
 				dist=p.distance_squared_to(a.pos)
 		if bed==m.NONE:
-			if h<=2 or a.role not in ["guard","mtf"]:
+			if h<=2 or a.role not in ["guard","rapid","mtf","engineer","doctor"]:
 				d.assign(a,"wait",a.pos,"Ждёт помощи",0,"Нет доступной койки")
 			continue
 		d.reserve(bed,m.capacity(m.s.rooms[bed]))
@@ -85,19 +85,19 @@ static func repairs(m,d):
 		if p in d.unsafe or m.blocked(p) or d.used.has("study"+str(p)):
 			continue
 		if r.wear or r.broken:
-			todo[0 if r.scp else 1 if r.kind in ["gate","post","control","shelter"] else 2].append(p)
+			todo[0 if r.scp or r.kind in ["generator","backup"] else 1 if r.kind in ["gate","post","control","shelter"] else 2].append(p)
 		elif m.s.time-r.service>=O.SERVICE and (not m.s.study or p not in [m.s.study.gear,m.s.study.site,m.s.study.lab]):
 			todo[3].append(p)
 	for i in todo.size():
 		for p in todo[i]:
 			var a=d.pick(m,"engineer",p)
-			if a and not m.s.alert and (not m.s.rooms[a.home].broken or p==a.home):
+			if a and (not m.s.alert or m.s.get("core",false) and i<3) and (not m.s.rooms[a.home].broken or p==a.home):
 				d.assign(a,"repair",p,"Ремонт" if i<3 else "Обслуживание",m.s.rooms[p].id)
 
 static func perform(m,d,a,j):
 	if j.type=="care" and d.people.has(j.target):
 		var b=d.people[j.target]
-		if b.hp>0 and d.arrived(b,a.pos) and m.s.rooms[a.pos].kind=="clinic" and not m.s.rooms[a.pos].broken:
+		if b.hp>0 and d.arrived(b,a.pos) and m.s.rooms[a.pos].kind in ["clinic","ward","quarantine"] and not m.s.rooms[a.pos].broken:
 			a.working=true
 			b.hp=minf(d.maximum(m,b),b.hp+O.HEAL*m.STEP)
 			if d.health(m,b)==4:
