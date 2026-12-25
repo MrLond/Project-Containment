@@ -20,7 +20,7 @@ func account():
 		for role in C.STAFF:
 			if C.STAFF[role][1] == r.kind:
 				slots[role] += capacity(r)
-		if r.scp and not r.broken and not s.locked.has(r.zone) and not r.scp in s.events and not r.scp in s.stolen:
+		if r.scp and not r.get("fault","") and not r.broken and not s.locked.has(r.zone) and not r.scp in s.events and not r.scp in s.stolen:
 			income += C.OBJECTS[r.scp][3]
 		if r.scp:
 			expense += C.OBJECTS[r.scp][4]
@@ -93,10 +93,11 @@ func acquire(id, target = NONE) -> String:
 		return "Не хватает средств"
 	for p in chambers:
 		var r = s.rooms[p]
-		if target in [NONE,p] and r.kind == data[0] and not r.scp and not blocked(p) and not r.broken and step(Vector2i.ZERO,p) != NONE:
+		var matches=preload("res://scripts/foundation.gd").suitable(self,r,id) if s.get("core",false) else r.kind==data[0]
+		if target in [NONE,p] and matches and not r.scp and not blocked(p) and not r.broken and step(Vector2i.ZERO,p) != NONE:
 			r.scp = id
 			s.cash -= data[2]
 			s.stats.acquired += 1
 			account()
 			return ""
-	return "Нужна доступная камера "+data[0].to_upper()
+	return "Нужна доступная камера "+data[0].to_upper()+" ×"+str(preload("res://data/core.gd").SUPPLY[id][1])

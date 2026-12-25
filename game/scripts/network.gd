@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Infra=preload("res://scripts/infrastructure.gd")
 const C = preload("res://data/config.gd")
 const LIMIT := Vector2i(16, 10)
 const NONE := Vector2i(99,99)
@@ -45,9 +46,9 @@ func rebuild():
 	for p in cells:
 		var r = s.rooms[p]
 		links[p] = neighbors(p,r.kind)
-		if r.kind in C.CLASSES:
+		if (r.kind in C.CLASSES or r.kind=="vault") and not r.has("parent"):
 			chambers.append(p)
-		if r.kind == "control" and not r.broken:
+		if r.kind == "control" and not r.broken and r.get("powered",true):
 			controls += 1
 
 # One reverse BFS per destination and clearance. All actors reuse it.
@@ -63,6 +64,8 @@ func step(src, goal, special = false, safe=false):
 			var p = queue[i]
 			i += 1
 			for q in links[p]:
+				if q.y!=p.y and s.rooms[p].kind=="lift" and (not s.rooms[p].get("powered",true) or not s.rooms[q].get("powered",true)):
+					continue
 				if tree.has(q) or (safe and p in danger):
 					continue
 				if not special and blocked(q)!=blocked(p):

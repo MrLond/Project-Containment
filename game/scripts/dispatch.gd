@@ -102,7 +102,7 @@ func prepare(m):
 		free[a.role].append(a)
 	for p in m.cells:
 		var r=m.s.rooms[p]
-		if not r.broken and p not in unsafe:
+		if not r.broken and not r.has("parent") and r.get("powered",true) and p not in unsafe:
 			if not facilities.has(r.kind):
 				facilities[r.kind]=[]
 			facilities[r.kind].append(p)
@@ -145,6 +145,7 @@ func plan(m):
 	Research.plan(m,self)
 	Services.repairs(m,self)
 	if m.s.get("core",false):
+		m.Infra.plan(m,self)
 		m.Roster.plan(m,self)
 	for a in civilians:
 		if a.role in ["doctor","engineer"]:
@@ -170,6 +171,8 @@ func execute(m,a):
 		Services.perform(m,self,a,j)
 		if m.s.get("core",false):
 			m.Roster.perform(m,self,a,j)
+			if j.type=="project":
+				m.Infra.perform(m,a,j)
 		if j.type=="test" and m.s.study:
 			a.working=m.s.study.stage in [2,3,4] and a.role!="guard"
 		j.status="На месте"

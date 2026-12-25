@@ -51,6 +51,8 @@ static func plan(m,d):
 		for key in K.NEEDS:
 			var need=K.NEEDS[key]
 			var score=a[key]/(need[2]+a.shift*3)
+			if a.get("routine","")==key:
+				score=10
 			if score<urgency:
 				continue
 			for p in d.facilities.get(need[0],[]):
@@ -77,8 +79,10 @@ static func perform(m,d,a,j):
 			return
 		a.working=true
 		var k=j.target
+		a.routine=k
 		a[k]=maxf(0,a[k]-m.STEP*100/K.NEEDS[k][3])
 		if a[k]<=0:
+			a.erase("routine")
 			d.dirty=true
 	elif j.type=="shift":
 		a.working=a.role!="rapid" and m.s.rooms[a.pos].get("powered",true)

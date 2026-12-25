@@ -6,7 +6,7 @@ static func close(m,d,success,reason):
 	var s=m.s
 	var t=s.study
 	var value=O.PROTOCOLS[t.id][8] if success else 0
-	for p in [t.site,t.home,t.lab,t.gear]:
+	for p in [t.site,t.home,t.lab,t.gear,t.get("extra",t.lab)]:
 		d.used.erase("study"+str(p))
 	for uid in t.members:
 		var a=d.people.get(uid)
@@ -19,6 +19,8 @@ static func close(m,d,success,reason):
 		if d.jobs.get(uid,{}).get("type","")=="test":
 			d.jobs.erase(uid)
 	s.points[t.id]=s.points.get(t.id,0)+value
+	if success and s.get("core",false):
+		m.Foundation.complete(m,d,t,value)
 	var result="SCP-%s  •  "%t.id+reason+"  +%d"%value
 	s.reports.push_front(result)
 	if s.reports.size()>30:
@@ -32,6 +34,8 @@ static func close(m,d,success,reason):
 	m.account()
 
 static func request(m,id):
+	if m.s.get("knowledge",{}).get(id,0)>=2:
+		return "Исследования завершены"
 	if m.s.study:
 		return "Группа уже занята"
 	m.s.priority=id
@@ -41,16 +45,23 @@ static func request(m,id):
 	return ""
 
 static func eligible(m,d,p):
-	return p in m.s.rooms and not m.s.rooms[p].broken and not m.blocked(p) and not m.s.alert and p not in d.unsafe
+	return p in m.s.rooms and not m.s.rooms[p].broken and m.s.rooms[p].get("powered",true) and not m.blocked(p) and not m.s.alert and p not in d.unsafe
 
 static func start(m,d,id):
 	var s=m.s
 	var c=O.PROTOCOLS[id]
+	if s.get("knowledge",{}).get(id,0)>=2:
+		return "Исследования завершены"
 	var p=m.locate(id)
 	if not eligible(m,d,p) or s.rooms[p].wear or id in s.stolen or s.rooms[p].level<c[10]:
 		return "Нет доступа к камере"
+	if s.get("core",false) and s.rooms[p].get("fault",""):
+		return s.rooms[p].fault
 	var facilities={}
-	for kind in ["lab",c[3]]:
+	var requirements=["lab",c[3]]
+	if s.get("knowledge",{}).get(id,0)==1:
+		requirements.append("testlab")
+	for kind in requirements:
 		for loc in d.facilities.get(kind,[]):
 			if eligible(m,d,loc) and not s.rooms[loc].wear and d.reachable(m,loc,p):
 				facilities[kind]=loc
@@ -76,6 +87,8 @@ static func start(m,d,id):
 				if not d.arrived(a,a.home):
 					return "Ожидается возврат D"
 	s.study={"id":id,"home":p,"site":dest,"lab":facilities.lab,"gear":facilities[c[3]],"members":members,"guard":escort,"subject":subject,"stage":0,"elapsed":0.0,"reason":"","wounded":false}
+	if "testlab" in facilities:
+		s.study.extra=facilities.testlab
 	s.priority=""
 	d.log_event(m,"Начат протокол SCP-"+id)
 	return ""
@@ -87,7 +100,7 @@ static func plan(m,d):
 		if not ids and s.auto:
 			for p in m.chambers:
 				var id=s.rooms[p].scp
-				if id in O.PROTOCOLS:
+				if id in O.PROTOCOLS and s.get("knowledge",{}).get(id,0)<2:
 					ids.append(id)
 			ids.sort_custom(func(a,b):return s.points.get(a,0)<s.points.get(b,0))
 		s.delay="Нет заявки"
@@ -102,7 +115,7 @@ static func plan(m,d):
 	if s.alert or t.id in s.events or t.id in s.stolen:
 		close(m,d,false,"Прервано • тревога или ЧС")
 		return
-	for p in [t.site,t.home,t.lab,t.gear]:
+	for p in [t.site,t.home,t.lab,t.gear,t.get("extra",t.lab)]:
 		if not eligible(m,d,p) or not d.reachable(m,t.lab,p):
 			close(m,d,false,"Прервано • отказ или нет доступа")
 			return
@@ -149,7 +162,11 @@ static func plan(m,d):
 	t.reason="" if all_here else "Ожидается прибытие группы"
 	if not all_here or t.elapsed<[0,0,c[5],c[6],c[7],0,1][t.stage]:
 		return
-	if t.stage==4 and m.rng.randf()<c[9]:
+	var lead=d.people[t.members[0]]
+	var risk=c[9]
+	if s.get("core",false):
+		risk*=clampf((1+lead.fatigue/150+lead.stress/200)/(lead.qualification+lead.expertise.get(t.id,0)),0.25,2)
+	if t.stage==4 and m.rng.randf()<risk:
 		var victim=d.people[t.subject if t.subject else t.members[0]]
 		var damage=victim.hp if victim.role=="d" and m.rng.randf()<O.SEVERE_RISK else O.DAMAGE
 		d.Services.harm(m,victim,damage,"Эксперимент")

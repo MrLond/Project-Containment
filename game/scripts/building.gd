@@ -32,7 +32,12 @@ func check(p: Vector2i, kind: String) -> String:
 			zone = r.zone
 	return ""
 
-func build(p, kind) -> String:
+func build(p, kind, width=1) -> String:
+	if s.get("core",false):
+		return Infra.queue(self,p,kind,width)
+	return install(p,kind)
+
+func install(p,kind) -> String:
 	var error = check(p,kind)
 	if error:
 		return error
@@ -48,15 +53,17 @@ func build(p, kind) -> String:
 	return ""
 
 func cost(r) -> int:
-	return int(C.ROOMS[r.kind][1]*r.level*0.5)
+	return int(C.ROOMS[r.kind][1]*r.get("width",1)*r.level*0.5)
 
 func capacity(r) -> int:
-	return C.ROOMS[r.kind][3]*(1 if r.kind in C.CLASSES else r.level)
+	return 0 if r.has("parent") else C.ROOMS[r.kind][3]*r.get("width",1)*(1 if r.kind in C.CLASSES else r.level)
 
 func upgrade(p) -> String:
 	var r = s.rooms[p]
 	if r.level >= 3 or r.kind == "entry" or r.broken:
 		return "Улучшение недоступно"
+	if s.get("core",false):
+		return Infra.queue(self,p,r.kind,1,true)
 	if cost(r)>s.cash:
 		return "Не хватает средств"
 	s.cash -= cost(r)
@@ -65,6 +72,10 @@ func upgrade(p) -> String:
 
 func demolish(p) -> String:
 	var r = s.rooms[p]
+	if p in s.get("projects",{}):
+		return "Сначала отмените работы"
+	if r.get("width",1)>1:
+		return "Начните с внешнего края помещения"
 	if r.kind=="lift" and lifts.busy(self,p):
 		return "Дождитесь остановки лифта"
 	if r.kind == "entry" or r.scp or blocked(p) or s.raiders or s.events:
@@ -96,6 +107,11 @@ func demolish(p) -> String:
 			a.goal = a.home
 			a.progress = 0.0
 	s.cash += C.ROOMS[r.kind][1]*C.REFUND
+	if r.has("parent"):
+		var root=s.rooms[r.parent]
+		if absi(p.x-r.parent.x)!=root.width-1 or root.scp or r.parent in s.projects:
+			return "Сначала освободите помещение и начните с края"
+		root.width-=1
 	s.rooms.erase(p)
 	rebuild()
 	return ""

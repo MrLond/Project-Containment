@@ -8,6 +8,7 @@ const Response = preload("res://scripts/response.gd")
 const Work = preload("res://scripts/work.gd")
 const Session = preload("res://scripts/session.gd")
 const Raid = preload("res://scripts/raid.gd")
+const Foundation=preload("res://scripts/foundation.gd")
 const K=preload("res://data/core.gd")
 const Roster=preload("res://scripts/roster.gd")
 var ops=preload("res://scripts/dispatch.gd").new()
@@ -72,6 +73,8 @@ func enable_core():
 			a.hp=minf(a.hp,C.STAFF.rapid[4])
 		a.merge(Roster.profile(self,a.role,a.id))
 	ops.init(self)
+	Infra.power(self)
+	Foundation.issue(self)
 	account()
 
 func day() -> int:
@@ -90,6 +93,8 @@ func tick():
 	if roundi(s.time*10)%10 == 0:
 		if s.get("core",false):
 			Roster.vitals(self)
+			Infra.power(self)
+			Foundation.orders(self)
 		account()
 		Response.upkeep(self)
 		if int(s.time) >= 75 and int(s.time)%30 == 15:

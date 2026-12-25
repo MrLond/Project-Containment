@@ -1,0 +1,148 @@
+extends RefCounted
+const K=preload("res://data/core.gd")
+
+static func power(m):
+	var s=m.s
+	var main=0
+	var reserve=0
+	var demand=0
+	var buckets=[[],[],[],[]]
+	var changed=false
+	for p in m.cells:
+		var r=s.rooms[p]
+		var watts=K.POWER.get(r.kind,2)*r.get("width",1)
+		if watts<0 and not r.broken:
+			var output=-watts*r.level
+			if r.kind=="backup":
+				reserve+=output
+			else:
+				main+=output
+		r.draw=maxi(0,watts)
+		demand+=r.draw
+		var rank=0 if r.scp or r.kind=="gate" else 1 if r.kind in ["control","clinic","shelter","lift","ward","quarantine"] else 2 if r.kind in ["lab","post","monitor","response"] else 3
+		buckets[rank].append(r)
+	var supply=main+(reserve if demand>main else 0)
+	var left=supply
+	for bucket in buckets:
+		for r in bucket:
+			var online=r.draw<=left and not r.broken
+			if online:
+				left-=r.draw
+			if r.get("powered",true)!=online:
+				changed=true
+			r.powered=online
+	s.grid={"main":main,"reserve":reserve,"load":demand,"used":supply-left,"backup":demand>main and reserve>0}
+	if changed:
+		m.rebuild()
+		m.ops.dirty=true
+
+static func footprint(p,width):
+	var cells=[]
+	var direction=Vector2i.LEFT if p.x<0 else Vector2i.RIGHT
+	for i in width:
+		cells.append(p+i*direction)
+	return cells
+
+static func validate(m,p,kind,width):
+	if width<1 or width>3 or m.s.science<K.EXPAND[width-1]:
+		return "Недостаточно научных достижений"
+	if width>1 and kind in ["gate","lift","stairs","hall","safe_hall","euclid_hall","keter_hall"]:
+		return "Только один модуль"
+	var err=m.check(p,kind)
+	if err:
+		return err
+	if m.s.cash<m.C.ROOMS[kind][1]*width:
+		return "Не хватает средств"
+	for q in footprint(p,width):
+		if q in m.s.rooms or absi(q.x)>m.LIMIT.x:
+			return "Не хватает места"
+		for job in m.s.projects.values():
+			if q in job.cells:
+				return "Уже запланировано"
+		if q!=p and m.neighbors(q,kind):
+			return "Оставьте свободный край для расширения"
+	return ""
+
+static func queue(m,p,kind,width=1,upgrade=false):
+	var s=m.s
+	var price=m.C.ROOMS[kind][1]*width
+	if not upgrade:
+		var error=validate(m,p,kind,width)
+		if error:
+			return error
+	else:
+		var r=s.rooms[p]
+		if p in s.projects or r.level>=3 or r.broken or r.has("parent"):
+			return "Модернизация недоступна"
+		if r.scp and s.knowledge.get(r.scp,0)<r.level:
+			return "Сначала завершите исследование SCP-"+r.scp
+		price=m.cost(r)
+	if price>s.cash:
+		return "Не хватает средств"
+	if not m.counts.get("engineer",0):
+		return "Нужен инженер"
+	s.cash-=price
+	s.projects[p]={"kind":kind,"cells":footprint(p,width),"upgrade":upgrade,"price":price,"work":0.0,"duration":K.BUILD_TIME*width,"status":"Ожидание инженера"}
+	m.ops.dirty=true
+	return ""
+
+static func cancel(m,p):
+	if p in m.s.projects:
+		m.s.cash+=m.s.projects[p].price
+		m.s.projects.erase(p)
+		m.ops.dirty=true
+
+static func plan(m,d):
+	for p in m.s.projects:
+		var j=m.s.projects[p]
+		j.status="Тревога" if m.s.alert else "Нет доступного инженера или пути"
+		if m.s.alert or p in d.unsafe or d.used.has("study"+str(p)):
+			continue
+		for point in ([p] if j.upgrade else m.neighbors(p,j.kind)):
+			if m.blocked(point) or point in d.unsafe:
+				continue
+			var a=d.pick(m,"engineer",point)
+			if a:
+				d.assign(a,"project",point,"Модернизация" if j.upgrade else "Строительство",p)
+				j.status="Инженер №%d"%a.id
+				break
+
+static func perform(m,a,j):
+	var s=m.s
+	var p=j.target
+	if p not in s.projects or s.alert:
+		return
+	var order=s.projects[p]
+	a.working=true
+	order.work+=m.STEP*(1+0.12*(a.qualification-1)+minf(0.25,a.experience/800))
+	if order.work<order.duration:
+		return
+	if order.upgrade:
+		s.rooms[p].level+=1
+	else:
+		# The price was reserved at placement. Recheck boundaries before committing.
+		var balance=s.cash
+		s.cash=maxf(0,balance)+order.price
+		var err=m.check(p,order.kind)
+		if err:
+			s.cash=balance
+			order.status=err
+			return
+		for q in order.cells:
+			if q!=p and m.neighbors(q,order.kind):
+				s.cash=balance
+				cancel(m,p)
+				m.ops.log_event(m,"Изменились границы стройки • возврат средств")
+				return
+		for q in order.cells:
+			m.install(q,order.kind)
+			if q!=p and order.kind!="vault":
+				s.rooms[q].parent=p
+		if order.kind!="vault":
+			s.rooms[p].width=order.cells.size()
+		s.cash=balance
+	m.ops.log_event(m,"Готово • "+m.C.ROOMS[order.kind][0])
+	s.projects.erase(p)
+	m.ops.dirty=true
+	power(m)
+	m.account()

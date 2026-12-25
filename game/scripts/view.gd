@@ -211,6 +211,8 @@ func _draw():
 					for dx in [6,128]:
 						draw_rect(Rect2(base+Vector2(dx,13),Vector2(6,3)),Color("ffb378"))
 						draw_rect(Rect2(base+Vector2(dx-5,10),Vector2(16,10)),Color("ff60242d"))
+				if not r.get("powered",true):
+					draw_rect(box,Color("07122092"))
 				if r.wear==1:
 					draw_rect(Rect2(base+Vector2(120,16),Vector2(5,5)),Color("d9a241"))
 				if r.broken:
@@ -223,6 +225,15 @@ func _draw():
 				if ghost and not p in s.rooms:
 					draw_texture(art.tiles[ghost],base,Color(1,1,1,0.65))
 				draw_rect(box.grow(-1),Color("b2d994") if valid else Color("ef715e"),false,2)
+	for project in s.get("projects",{}).values():
+		for q in project.cells:
+			if visible_at(q,a,b):
+				var corner=Vector2(q)*UNIT-Vector2(70,38)
+				if not project.upgrade:
+					draw_texture(art.tiles[project.kind],corner,Color("b8daff72"))
+					draw_rect(Rect2(corner,UNIT),Color("efbb60"),false,1)
+				draw_rect(Rect2(corner+Vector2(4,5),Vector2(132,4)),Color("252626"))
+				draw_rect(Rect2(corner+Vector2(4,5),Vector2(132*minf(1,project.work/project.duration),4)),Color("ffcc61"))
 	for p in lifts:
 		cabin(p,Vector2(p)*UNIT-Vector2(70,38))
 	for e in s.events.values():

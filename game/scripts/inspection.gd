@@ -54,6 +54,8 @@ static func room(m,p):
 	if m.s.alert:
 		problems.append(O.ALARMS[m.s.alarm_mode])
 	var text="%s   /   %s\nВнутри %d   •   мест %d\nНазначены  %s"%[O.DEPTS[m.ops.sector(m,p)],O.WEAR[r.wear],count,m.capacity(r),", ".join(staff) if staff else "—"]
+	if m.s.get("core",false):
+		text+="\nРазмер %d   /   %d кВт   •   %s"%[r.get("width",1),r.get("draw",0),"В работе" if r.get("powered",true) else "Остановлено"]
 	if r.kind=="lift":
 		var car=m.s.lifts[m.lifts.shafts[p]]
 		text+="\n%s  •  в кабине %d  •  ждут %d"%[m.lifts.LABELS[car.phase],car.riders.size(),car.queue.size()]
