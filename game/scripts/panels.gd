@@ -9,7 +9,7 @@ var live: Label
 var person_id=0
 var hiring=""
 var span=1
-const TITLES = {"orders":"Распоряжения","hire":"Кандидаты","person":"Сотрудник","research":"Исследования","journal":"Сводка","dept":"Сектор","build":"Стройка","modules":"Модули","staff":"Персонал","scp":"Архив SCP","finance":"Финансы","control":"Управление","system":"Дирекция","start":"УЗЕЛ 07   /   Архив","new":"Новая партия","room":"Модуль","place":"Установка","remove":"Снос","end":"Связь потеряна","card":"Досье объекта","dev":"Отладка","credits":"Источники"}
+const TITLES = {"options":"Отображение","orders":"Распоряжения","hire":"Кандидаты","person":"Сотрудник","research":"Исследования","journal":"Сводка","dept":"Сектор","build":"Стройка","modules":"Модули","staff":"Персонал","scp":"Архив SCP","finance":"Финансы","control":"Управление","system":"Дирекция","start":"УЗЕЛ 07   /   Архив","new":"Новая партия","room":"Модуль","place":"Установка","remove":"Снос","end":"Связь потеряна","card":"Досье объекта","dev":"Отладка","credits":"Источники"}
 var sim = preload("res://scripts/sim.gd").new()
 var view = preload("res://scripts/view.gd").new()
 var hud := Control.new()
@@ -43,7 +43,7 @@ func message(text):
 func note(text, tint = Color("d3d4ca"), font_size = 16):
 	var l = label(list,text,tint,font_size)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size.x = 280
+	l.custom_minimum_size.x = 200
 	return l
 
 func row():
@@ -74,6 +74,11 @@ func open_menu(key):
 		return
 	if key == "dev" and not OS.is_debug_build():
 		return
+	gauges.clear()
+	if key in ["end","start","new"]:
+		hud.show()
+		view.no_hud=false
+	view.selected=chosen if key=="room" else null
 	page = key
 	var selected = {"modules":"build","place":"build","card":"scp"}.get(key,key)
 	for tab in tabs:
@@ -98,9 +103,11 @@ func open_menu(key):
 	hud.add_child(panel)
 	var area = safe_rect()
 	var modal = key in ["start","end","new"]
-	var width = 412 if modal or paper else 364
-	var height = area.size.y-120
-	place(panel,Rect2(Vector2(area.get_center().x-width/2.0 if modal else area.end.x-width,area.position.y+60),Vector2(width,height)))
+	var width = 436 if modal or paper else 374
+	if not touch_ui() and key in ["person","room","options","finance","journal","dept","system"]:
+		width=maxf(272,roundf(area.size.x*0.265))
+	var height = area.size.y-(120 if touch_ui() else 104)
+	place(panel,Rect2(Vector2(area.get_center().x-width/2.0 if modal else area.end.x-width,area.position.y+(60 if touch_ui() else 44)),Vector2(width,height)))
 	var col = VBoxContainer.new()
 	panel.add_child(col)
 	var head = HBoxContainer.new()
@@ -113,7 +120,7 @@ func open_menu(key):
 	scroll.size_flags_vertical = SIZE_EXPAND_FILL
 	col.add_child(scroll)
 	list = VBoxContainer.new()
-	list.add_theme_constant_override("separation",7)
+	list.add_theme_constant_override("separation",5)
 	list.size_flags_horizontal = SIZE_EXPAND_FILL
 	scroll.add_child(list)
 	footer=col
@@ -125,6 +132,7 @@ func select_cell(cell):
 	if cell.y<sim.top_floor:
 		if sim.s.raiders and sim.s.raiders[0].get("approach",0)>0 and page != "place":
 			close()
+			view.follow=0
 			view.focus_approach()
 		else:
 			message("Поверхность   •   Дорога к КПП")
@@ -138,8 +146,10 @@ func select_cell(cell):
 		open_menu("build")
 
 func frame_site():
-	view.zoom=clampf(view.size.x/(12*view.TILE.x),0.85,1.8)
-	view.focus_at(Vector2i(-2,0),true)
+	view.follow=0
+	view.zoom=clampf(view.size.x/(6.7*view.TILE.x),1.85,3.0)
+	view.center=Vector2(0,-26)
+	view.clamp_camera()
 
 func start(fresh):
 	var state = Save.continue_game() if not fresh else null
@@ -191,8 +201,23 @@ func inspect_person(id):
 
 func live_text():
 	match page:
-		"person": return Inspect.agent(sim,person_id)
-		"room": return Inspect.room(sim,chosen)
+		"person":
+			var info=Inspect.agent(sim,person_id)
+			var a=sim.ops.people.get(person_id)
+			if not a or a.hp<=0: return "Сотрудник выбыл"
+			var summary=sim.ops.O.HEALTH[sim.ops.health(sim,a)]+"   /   "+(info.get_slice("\n\n",1) if "\n\n" in info else info)
+			for id in a.get("expertise",{}):
+				summary+="\nSCP-%s  •  опытов %d"%[id,a.expertise[id]]
+			return summary
+		"room":
+			var occupants=[]
+			var jobs=[]
+			for a in sim.s.people:
+				if a.pos!=chosen or a.hp<=0 or a.has("ride") or a.get("approach",0)>0: continue
+				occupants.append("№"+str(a.id))
+				var job=sim.s.tasks.get(a.id,{}).get("label","")
+				if job and job not in jobs: jobs.append(job)
+			return Inspect.room(sim,chosen)+"\nВнутри  "+(", ".join(occupants) if occupants else "—")+"\n"+" · ".join(jobs)
 		"research": return Inspect.study(sim)
 		"journal": return Inspect.journal(sim)
 	return ""
@@ -223,7 +248,9 @@ func content(key):
 	alarm_buttons.clear()
 	var s = sim.s
 	match key:
-		"person","journal":
+		"options": options()
+		"person": identity()
+		"journal":
 			live=note(live_text())
 		"dept":
 			for k in sim.ops.O.DEPTS:
@@ -241,12 +268,13 @@ func content(key):
 				note(report)
 		"start","system":
 			if key == "start":
-				note("CORE REWORK   /   1.0",GOLD)
+				note("VISUAL   /   1.0",GOLD)
 				action("Продолжить",start.bind(false))
 			else:
 				action("Сохранить",func(): call("save_game"))
 				action("Загрузить",start.bind(false))
 			action("Новая партия",ask_new,GOLD)
+			if key=="system": action("Отображение и слои",open_menu.bind("options"))
 			if key == "system" and OS.is_debug_build():
 				action("Режим разработчика",open_menu.bind("dev"))
 			note("SCP Foundation   •   CC BY-SA 3.0\nscpwiki.com   /   авторы и лицензия")
@@ -556,6 +584,23 @@ func dossier():
 	stamp.add_theme_stylebox_override("normal",border)
 	var core=sim.s.get("core",false)
 	var hidden=core and subject in ["012","871"] and not sim.s.knowledge.get(subject,0)
+	if not hidden:
+		var cover=TextureRect.new()
+		cover.texture=view.art.frames[subject][0]
+		cover.custom_minimum_size.y=112
+		cover.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		cover.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+		list.add_child(cover)
+		if subject in ["500","871","018"]:
+			var sample=AtlasTexture.new()
+			sample.atlas=view.art.details
+			sample.region=Rect2(70+view.art.OBJECTS.find(subject)*25,22,24,20)
+			var inset=TextureRect.new()
+			inset.texture=sample
+			inset.position=Vector2(7,4)
+			inset.size=Vector2(72,60)
+			cover.add_child(inset)
+	intel=note(archive_status(),oxblood,15)
 	if core:
 		var req=sim.K.SUPPLY[subject]
 		note("Размер от %d  /  %s\n%s"%[req[1],req[4],sim.Foundation.findings(sim,subject)],INK)
@@ -570,6 +615,14 @@ func dossier():
 	note("Нужен первый опыт" if hidden else record[1],INK,16)
 	note("ОСОБЫЕ УСЛОВИЯ СОДЕРЖАНИЯ",oxblood,14)
 	note(sim.K.SUPPLY[subject][4] if hidden else record[2],INK,16)
+	note("ПРОТОКОЛ ИССЛЕДОВАНИЯ",oxblood,14)
+	note(Inspect.protocol(sim,subject),INK,15)
+	var history=[]
+	for entry in sim.s.log:
+		if "SCP-"+subject in entry and history.size()<5: history.append(entry)
+	if history:
+		note("ИЗ ЖУРНАЛА",oxblood,14)
+		note("\n".join(history),INK,14)
 	note("ИНСТРУКЦИЯ ДИРЕКТОРУ",oxblood,14)
 	if not hidden:
 		note(record[3],INK,16)
@@ -585,7 +638,148 @@ func dossier():
 		button(footer,"Получить   "+money(data[2]),func(): done(sim.acquire(subject),"scp"))
 	else:
 		if core:
-			note(sim.s.rooms[p].get("fault","") if sim.s.rooms[p].get("fault","") else "Штатное содержание",INK)
+			note("Архив • УЗЕЛ 07",INK,13)
 		else:
 			note("Риск за проверку   %.1f%%"%(100*sim.Inc.risk(sim,subject)),INK)
 		button(footer,"К камере   /   №%03d"%sim.s.rooms[p].id,func(): view.focus_at(p); close())
+
+var gauges={}
+var intel: Label
+
+func look_at_agent(track):
+	var pose=view.motion.poses.get(person_id)
+	if not pose:
+		message("Сотрудник недоступен")
+		return
+	view.follow=person_id if track else 0
+	view.zoom=maxf(7,view.zoom)
+	view.center=(pose.at(view.motion.alpha)-Vector2(0,13))/view.PX
+	view.clamp_camera(false)
+	close()
+
+func identity():
+	var a=sim.ops.people.get(person_id)
+	if not a:
+		for unit in sim.s.people:
+			if unit.id==person_id: a=unit
+	if not a:
+		note("Сотрудник выбыл",RED)
+		return
+	var line=row()
+	var photo=TextureRect.new()
+	photo.texture=view.Crew.portrait(a.role,a.id)
+	photo.custom_minimum_size=Vector2(70,80)
+	photo.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+	line.add_child(photo)
+	var names=VBoxContainer.new()
+	line.add_child(names)
+	label(names,"№ %03d   /   %s"%[a.id,a.get("name","—")],GOLD,16)
+	label(names,C.STAFF[a.role][0],ICE,15)
+	label(names,"Класс %s    Допуск %d"%[a.get("class_id","—"),a.get("clearance",0)],ICE,14)
+	var actions=row()
+	button(actions,"К сотруднику",look_at_agent.bind(false))
+	button(actions,"Следовать",look_at_agent.bind(true),GOLD)
+	if a.has("specialty"):
+		note("%s  /  смена %d\nКвалификация %d   •   опыт %d"%[a.specialty,a.shift+1,a.qualification,a.experience],ICE,14)
+	note("СОСТОЯНИЕ",GOLD,13)
+	for key in ["hp","hunger","fatigue","stress","hygiene"]:
+		if key not in a: continue
+		var bar_row=row()
+		var icon=TextureRect.new()
+		icon.texture=view.art.glyph(key)
+		bar_row.add_child(icon)
+		var title=label(bar_row,{"hp":"Здоровье","hunger":"Голод","fatigue":"Усталость","stress":"Стресс","hygiene":"Загрязнение"}[key],ICE,14)
+		title.custom_minimum_size.x=80
+		var gauge=ProgressBar.new()
+		gauge.show_percentage=false
+		gauge.max_value=sim.ops.maximum(sim,a) if key=="hp" else 100
+		gauge.size_flags_horizontal=SIZE_EXPAND_FILL
+		gauge.size_flags_vertical=SIZE_SHRINK_CENTER
+		gauge.custom_minimum_size=Vector2(42,8)
+		gauge.add_theme_stylebox_override("background",surface(Color("142128"),Color("142128")))
+		gauge.add_theme_stylebox_override("fill",surface(Color("81c6ab"),Color("81c6ab")))
+		bar_row.add_child(gauge)
+		var value=label(bar_row,"",ICE,13)
+		value.custom_minimum_size.x=50
+		value.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+		gauges[key]=[gauge,value]
+	note("НАЗНАЧЕНИЕ",GOLD,13)
+	live=note(live_text(),ICE,15)
+	update_identity()
+
+func update_identity():
+	var a=sim.ops.people.get(person_id)
+	if not a:
+		for key in gauges:
+			gauges[key][0].value=0
+			gauges[key][1].text="—"
+		return
+	for key in gauges:
+		var gauge=gauges[key][0]
+		gauge.value=a.get(key,0)
+		var risk=1-gauge.ratio if key=="hp" else gauge.ratio
+		gauge.modulate=Color("ff876f") if risk>0.72 else Color.WHITE
+		gauges[key][1].text=str(ceili(gauge.value))+("/%d"%gauge.max_value if key=="hp" else "")
+
+func archive_status():
+	var s=sim.s
+	var p=sim.locate(subject)
+	if p==sim.NONE: return "ВНЕ КОМПЛЕКСА"
+	var r=s.rooms[p]
+	var lines=["Модуль №%03d    /    ур. %d"%[r.id,r.level]]
+	lines.append("Сеть • "+("есть питание" if r.get("powered",true) else "нет питания"))
+	lines.append("Оборудование • "+sim.ops.O.WEAR[r.wear])
+	if subject in s.events: lines.append("ЧС • "+s.events[subject].get("cause",""))
+	elif subject in s.stolen: lines.append("Идёт похищение")
+	elif r.get("fault",""): lines.append(r.fault)
+	else: lines.append("Условия соблюдены")
+	if s.study and s.study.id==subject: lines.append("Опыт • "+sim.ops.O.STAGES[s.study.stage])
+	return "\n".join(lines)
+
+func options():
+	note("ИНФОРМАЦИОННЫЙ СЛОЙ   /   L",GOLD,14)
+	for i in view.LAYERS.size():
+		action(("•  " if i==view.layer else "")+view.LAYERS[i],set_layer.bind(i),GOLD if i==view.layer else ICE)
+	note("ГРАФИКА",GOLD,14)
+	for i in 3:
+		action(("•  " if i==view.quality else "")+["Низкое","Среднее","Высокое"][i],set_quality.bind(i))
+	action("Слабые вспышки   "+("ВКЛ" if view.dim else "ВЫКЛ"),func(): view.dim=not view.dim; store_options(); open_menu("options"))
+	action("Обзор комплекса   /   F2",overview)
+	note("Вернуть интерфейс — H или касание тремя пальцами",ICE,14)
+	action("Скрыть интерфейс   /   H",hide_ui,GOLD)
+	if view.follow: action("Прекратить слежение",func(): view.follow=0; close())
+
+func set_layer(index):
+	view.layer=index
+	close()
+	message(view.LAYERS[index])
+
+func set_quality(index):
+	view.quality=index
+	store_options()
+	open_menu("options")
+
+func store_options():
+	if testing: return
+	var cfg=ConfigFile.new()
+	cfg.set_value("visual","quality",view.quality)
+	cfg.set_value("visual","dim",view.dim)
+	cfg.save("user://visual.cfg")
+
+func overview():
+	close()
+	view.follow=0
+	var bounds=Rect2i(Vector2i.ZERO,Vector2i.ONE)
+	for p in sim.cells:
+		bounds=bounds.merge(Rect2i(p,Vector2i.ONE))
+	view.zoom=minf((view.size.x-32)/(bounds.size.x*view.TILE.x),(view.size.y-128)/(bounds.size.y*view.TILE.y))
+	view.zoom=minf(4.0,view.zoom)
+	view.center=(Vector2(bounds.position)+(Vector2(bounds.size)-Vector2.ONE)*0.5)*view.TILE
+	view.clamp_camera(false)
+
+func hide_ui():
+	if page in ["start","end","new"]: return
+	close()
+	hud.visible=not hud.visible
+	view.no_hud=not hud.visible
+	view.queue_redraw()

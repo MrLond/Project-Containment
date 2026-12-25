@@ -1,4 +1,4 @@
-extends "res://scripts/surface.gd"
+extends "res://scripts/fixtures.gd"
 
 signal inspected(id: int)
 signal tapped(cell: Vector2i)
@@ -8,17 +8,23 @@ var travelling := false
 var touches := {}
 var origin := Vector2.ZERO
 var moved := false
-var building := false
 var ghost = ""
 var preview = null
 var preview_span=1
 var valid := false
 
 func focus_at(cell: Vector2i, instant=false):
+	follow=0
 	center = Vector2(cell)*TILE
 	clamp_camera(instant)
 
 func camera_frame(delta: float):
+	if follow:
+		var pose=motion.poses.get(follow)
+		if pose:
+			center=(pose.at(motion.alpha)-Vector2(0,13))/PX
+			clamp_camera(false)
+		else: follow=0
 	if not travelling:
 		return
 	# Interpolate the projected origin to keep a pinched or wheeled point fixed.
@@ -58,7 +64,7 @@ func focus_approach():
 
 func scale_at(point: Vector2, factor: float):
 	var before := (point-size*0.5)/zoom+center
-	zoom = clampf(zoom*factor, minf(size.x/2800,(size.y-150)/1180), 7.0)
+	zoom = clampf(zoom*factor, minf(size.x/2800,(size.y-150)/1180), 11.0)
 	center=before-(point-size*0.5)/zoom
 	clamp_camera(false)
 
@@ -76,7 +82,7 @@ func finger(id: int, point: Vector2, down: bool):
 		touches[id] = point
 	elif touches.has(id):
 		touches.erase(id)
-		if touches.is_empty() and not moved and origin.distance_to(point) < 9:
+		if not no_hud and touches.is_empty() and not moved and origin.distance_to(point) < 9:
 			if sim and not building and lens>=1.6:
 				var nearest=21.0
 				var who=0
@@ -104,6 +110,7 @@ func drag(id: int, point: Vector2):
 		scale_at(other,point.distance_to(other)/maxf(1,last.distance_to(other)))
 	elif touches.size() == 1 and (moved or point.distance_to(origin) >= 9):
 		moved = true
+		follow=0
 		center -= (point-last)/zoom
 		clamp_camera(false)
 
@@ -122,6 +129,10 @@ func _gui_input(event):
 				scale_at(event.position,1.2 if event.button_index == 4 else 1/1.2)
 		elif event is InputEventMouseMotion:
 			drag(-1,event.position)
+			var p=Vector2i((to_world(event.position)/TILE).round())
+			if p!=hovered:
+				hovered=p
+				queue_redraw()
 
 
 func visible_at(p,a,b):
@@ -172,10 +183,19 @@ func _draw():
 	landscape()
 	effects=0
 	busy.clear()
+	detail=mini(quality,2 if lens>=2.4 else 1 if lens>=1.15 else 0)
+	workers.clear()
+	population.clear()
+	supply.clear()
 	var s=sim.s
 	for unit in s.people:
-		if unit.hp>0:
+		if unit.hp>0 and (detail or layer==4 or unit.working):
+			if layer==4 and not unit.has("ride") and unit.get("approach",0)<=0:
+				population[unit.pos]=population.get(unit.pos,0)+1
 			if unit.working:
+				var work=s.tasks.get(unit.id,{}).get("type","")
+				if work=="care": supply[unit.pos]=true
+				if work in ["repair","project"]: workers[unit.pos]=work
 				busy[unit.pos]=true
 	var zones={}
 	var hazards={}
@@ -194,7 +214,7 @@ func _draw():
 			if p in s.rooms:
 				var r=s.rooms[p]
 				halo(p,base)
-				var alarm=s.siren or s.alert or p in hazards or r.zone in zones
+				var alarm=p.y in s.get("hot",{}) or s.siren or s.alert or p in hazards or r.zone in zones
 				var id=r.scp if not r.scp in s.stolen else ""
 				var key=id if id else r.kind
 				draw_texture(art.frames[key][r.id%2+int(alarm)*2],base)
@@ -205,7 +225,7 @@ func _draw():
 						for line in 5:
 							draw_rect(Rect2(base+Vector2(dx+5,35+line*4),Vector2(19,2)),Color("1a292a"))
 						draw_rect(Rect2(base+Vector2(dx+6,56),Vector2(8,3)),Color("9ce5a2") if r.kind=="generator" or s.get("grid",{}).get("backup",false) else Color("f5bc50"))
-				if r.kind=="dorm":
+				if r.kind=="dorm" and lens<1.15:
 					for dx in [20,76]:
 						for dy in [31,51]:
 							draw_rect(Rect2(base+Vector2(dx,dy),Vector2(45,12)),Color("4e666e"))
@@ -224,7 +244,11 @@ func _draw():
 					sealed(p,base)
 				if r.kind=="lift":
 					lifts.append(p)
-				if alarm and int(motion.clock*4)%2==0:
+				if lens>=1.15:
+					instruments(p,base,r,alarm)
+				if lens>=0.95:
+					entry_door(p,base,r)
+				if alarm and (dim or int(motion.clock*4)%2==0):
 					for dx in [6,128]:
 						draw_rect(Rect2(base+Vector2(dx,13),Vector2(6,3)),Color("ffb378"))
 						draw_rect(Rect2(base+Vector2(dx-5,10),Vector2(16,10)),Color("ff60242d"))
@@ -234,11 +258,13 @@ func _draw():
 					draw_rect(Rect2(base+Vector2(120,16),Vector2(5,5)),Color("d9a241"))
 				if r.broken:
 					damage(base,r)
-				plaque(base,r,id)
+				if not no_hud:
+					plaque(base,r,id)
+					overlay(p,base,r,alarm)
 			elif building:
 				draw_rect(box.grow(-1),Color("cccab43f"),false,1)
 				draw_rect(Rect2(base-Vector2(1,1),Vector2(3,3)),Color("bcb7a3a0"))
-			if preview==p or (preview!=null and preview_span>1 and p.y==preview.y and (p.x-preview.x)*(1 if preview.x>=0 else -1) in range(1,preview_span)):
+			if not no_hud and building and (preview==p or (preview!=null and preview_span>1 and p.y==preview.y and (p.x-preview.x)*(1 if preview.x>=0 else -1) in range(1,preview_span))):
 				if ghost and not p in s.rooms:
 					draw_texture(art.tiles[ghost],base,Color(1,1,1,0.65))
 				draw_rect(box.grow(-1),Color("b2d994") if valid else Color("ef715e"),false,2)
@@ -249,6 +275,15 @@ func _draw():
 				if not project.upgrade:
 					draw_texture(art.tiles[project.kind],corner,Color("b8daff72"))
 					draw_rect(Rect2(corner,UNIT),Color("efbb60"),false,1)
+				if project.work>0 and not project.upgrade:
+					for x in [9,122]:
+						block(corner,x,15,5,50,IRON)
+						for y in range(16,65,8):
+							block(corner,x,y,5,3,BRASS)
+					for i in 3:
+						draw_line(corner+Vector2(13+36*i,62),corner+Vector2(49+36*i,19),ASH,2)
+						draw_line(corner+Vector2(13+36*i,19),corner+Vector2(49+36*i,62),STEEL,1)
+				if no_hud: continue
 				draw_rect(Rect2(corner+Vector2(4,5),Vector2(132,4)),Color("252626"))
 				draw_rect(Rect2(corner+Vector2(4,5),Vector2(132*minf(1,project.work/project.duration),4)),Color("ffcc61"))
 	for p in lifts:
@@ -267,6 +302,7 @@ func _draw():
 			item(e.id,pos)
 		elif e.id=="500":
 			item(e.id,pos+Vector2(22,14))
+		if no_hud: continue
 		var bar=Vector2(e.pos)*UNIT-Vector2(22,34)
 		draw_rect(Rect2(bar,Vector2(44,3)),Color("3b2020"))
 		draw_rect(Rect2(bar,Vector2(44*clampf(e.amount/sim.C.OBJECTS[e.id][7],0,1),3)),Color("ed6849"))
@@ -276,3 +312,6 @@ func _draw():
 	for unit in s.people:
 		if unit.hp>0 and (unit.has("ride") or visible_at(unit.pos,a,b)):
 			actor(unit)
+	for f in motion.fallen:
+		if visible_at(Vector2i((f.pos/UNIT).round()),a,b):
+			figure(f.role,f.id,128+clampi(int((motion.clock-f.time)*10),0,5),f.pos)

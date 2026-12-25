@@ -3,7 +3,6 @@ extends Control
 const PX := 1.75
 const TILE := Vector2(80,44)
 const UNIT := TILE*PX
-const SPRITES = preload("res://assets/people.png")
 var art = preload("res://scripts/art.gd").new()
 var motion=preload("res://scripts/motion.gd").new()
 var sim:
@@ -16,6 +15,11 @@ var sim:
 			sim.stepped.connect(on_step)
 			sim.restored.connect(reset_fx)
 			reset_fx()
+const Crew=preload("res://scripts/crew.gd")
+var quality=2
+var dim=false
+var follow=0
+var no_hud=false
 var debug_routes = false
 var zoom := 2.45
 var lens := 2.45
@@ -30,10 +34,9 @@ func reset_fx():
 	shutters.clear()
 	motion.reset(sim)
 
-func sprite(role,id,frame,pos,facing=1):
-	var region = Rect2(frame*26,(art.actors[role]*3+id%3)*26,26,26)
-	var dst=Rect2(pos-Vector2(12,25),Vector2(facing*26,26))
-	draw_texture_rect_region(SPRITES,dst,region,{"rapid":Color("96caff"),"admin":Color("d4b8ff"),"service":Color("85e8bd"),"keeper":Color("ffd083")}.get(role,Color.WHITE))
+func figure(role,id,frame,pos,facing=1,tint=Color.WHITE):
+	var dst=Rect2(pos-Vector2(13,24.5),Vector2(facing*26,26))
+	draw_texture_rect_region(Crew.SHEETS[role],dst,Crew.region(id,frame),tint)
 
 func landscape():
 	var roof=sim.top_floor*77-38
@@ -53,14 +56,14 @@ func landscape():
 		var night=clampf(cos(motion.clock*TAU/sim.DAY)+0.25,0,1)
 		draw_rect(Rect2(-span.x,roof-260,span.x*2,260),Color(0.03,0.08,0.2,0.62*night))
 	if sim.s.raiders or sim.s.alert:
-		var beacon=Color("ff6433") if int(motion.clock*4)%2 else Color("692218")
+		var beacon=Color("ff6433") if dim or int(motion.clock*4)%2 else Color("692218")
 		draw_rect(Rect2(-24,roof-79,48,3),beacon)
 	for enemy in sim.s.raiders:
 		if enemy.get("approach",0)>0:
 			var pose=motion.get_pose(sim,enemy)
 			var foot=pose.at(motion.alpha)
 			draw_rect(Rect2(foot-Vector2(9,1),Vector2(18,2)),Color("191b19"))
-			sprite("raid",enemy.id,pose.frame(motion.alpha,motion.clock),foot)
+			figure("raid",enemy.id,Crew.frame(pose,motion.clock,motion.alpha,enemy.id),foot)
 			draw_rect(Rect2(foot-Vector2(3,30),Vector2(6,2)),Color("ff693b"))
 			draw_rect(Rect2(foot-Vector2(1,28),Vector2(2,2)),Color("ff693b"))
 
@@ -68,28 +71,44 @@ func actor(a):
 	var pose=motion.get_pose(sim,a)
 	var pos=pose.at(motion.alpha)
 	var direction=pose.direction
-	if lens>=1.15:
+	if lens>=1.15 and pose.act!=86:
 		draw_rect(Rect2(pos-Vector2(7,1),Vector2(15,2)),Color("1214139e"))
-	sprite(a.role,a.id,pose.frame(motion.alpha,motion.clock),pos,direction)
-	if a.working and a.role in ["engineer","doctor"]:
+	var frame=Crew.frame(pose,motion.clock,motion.alpha,a.id)
+	figure(a.role,a.id,frame,pos,direction,Color("ffc9b6") if pose.hit>motion.clock and not dim else Color.WHITE)
+	if pose.hit>motion.clock and not dim:
+		draw_line(pos+Vector2(-7,-16),pos+Vector2(-11,-19),Color("f69b63"),1)
+	if follow==a.id and not no_hud:
+		draw_line(pos+Vector2(-3,1),pos+Vector2(3,1),Color("e7bc65"),1)
+	if not no_hud and a.has("waiting") and lens>1.3:
+		draw_string(ThemeDB.fallback_font,pos-Vector2(3,27),str(a.waiting+1),0,-1,7,Color("f5d296"))
+	if not no_hud and a.working and a.role in ["engineer","doctor"] and pose.act in [68,98]:
 		var pin=pos-Vector2(1,31+sin(motion.clock*4))
 		var tint=Color("f4c574") if a.role=="engineer" else Color("b8ebcc")
 		draw_rect(Rect2(pin,Vector2(3,7)),tint)
 		draw_rect(Rect2(pin+Vector2(-2,2),Vector2(7,3)),tint)
-	if a.shot>0:
-		var tip=pos+Vector2(14*direction,-15)
+	if a.shot>0 and not dim:
+		var tip=pos+Vector2(12*direction,-15)
 		draw_line(tip,tip+Vector2(8*direction,-1),Color("ffb14d"),3)
 		draw_line(tip,tip+Vector2(5*direction,0),Color("fff8bf"),1)
 		draw_line(tip,tip+Vector2(4*direction,3),Color("ffc35e"),1)
+	if lens>=2 and not pose.cycles and pose.act and not a.has("ride"):
+		tools_at_hand(a,pose,pos,direction)
 	if a.get("loot",""):
 		item(a.loot,pos-Vector2(0,26))
 	var max_hp=sim.C.STAFF[a.role][4]+(30*sim.s.training[1] if a.role=="guard" else 0) if a.role!="raid" else 42+mini(32,sim.day()*2)
-	if a.hp < max_hp:
+	if not no_hud and a.hp < max_hp:
+		if a.hp<=max_hp*0.2:
+			draw_rect(Rect2(pos-Vector2(2,35),Vector2(5,2)),Color("e96149"))
+			draw_rect(Rect2(pos-Vector2(0,37),Vector2(1,6)),Color("e96149"))
 		draw_rect(Rect2(pos-Vector2(8,28),Vector2(16,2)),Color("652c28"))
 		draw_rect(Rect2(pos-Vector2(8,28),Vector2(16*maxf(0,a.hp/max_hp),2)),Color("aec279"))
-	elif lens>=4.0 and a.role=="d":
+	elif not no_hud and lens>=4.0 and a.role=="d":
 		draw_string(ThemeDB.fallback_font,pos-Vector2(10,26),"D-%03d"%a.id,0,-1,6,Color("ffe2aa"))
-	if debug_routes:
+	if not no_hud and lens>=1.6:
+		var job=sim.s.tasks.get(a.id)
+		if job and job.get("reason","")=="Маршрут заблокирован":
+			draw_string(ThemeDB.fallback_font,pos-Vector2(6,31),"×",0,-1,9,Color("ffba6b"))
+	if debug_routes and not no_hud:
 		var p = a.pos
 		for i in 32:
 			if p == a.goal:
@@ -99,6 +118,27 @@ func actor(a):
 				break
 			draw_line(Vector2(p)*UNIT,Vector2(q)*UNIT,Color("d9c46f"),1)
 			p=q
+
+func tools_at_hand(a,pose,pos,direction):
+	var tip=pos+Vector2(6*direction,-13)
+	var phase=int(motion.clock*7+a.id)%6
+	if pose.act==56 and a.role=="science":
+		var job=sim.s.tasks.get(a.id,{})
+		if job.get("type","")!="test": return
+		var ink=Color("f4d396") if job.target=="500" else Color("92c7c6")
+		draw_rect(Rect2(tip-Vector2(2,2),Vector2(6,5)),Color("283336"))
+		draw_rect(Rect2(tip-Vector2(1,1),Vector2(4,2)),ink)
+		draw_line(tip+Vector2(0,-2),tip+Vector2(direction*(2+phase%3),-5),Color("d0cfc2"),1)
+	elif pose.act==98 and a.working:
+		draw_rect(Rect2(tip+Vector2(-1,phase%3),Vector2(4,2)),Color("dfede3"))
+	elif pose.act==68:
+		var task=sim.s.tasks.get(a.id,{})
+		if task.get("type")=="project":
+			draw_rect(Rect2(tip+Vector2(3*direction,-4),Vector2(2,9)),Color("e2be69"))
+	elif pose.act==86:
+		# Pillow and folded blanket follow the reserved berth.
+		draw_rect(Rect2(pos-Vector2(2,7),Vector2(10,6)),Color("637e86"))
+		draw_rect(Rect2(pos-Vector2(2,7),Vector2(2,6)),Color("adc4c0"))
 
 func item(id,foot):
 	var index=art.OBJECTS.find(id)
@@ -171,14 +211,14 @@ func damage(origin,r):
 	draw_line(origin+Vector2(106,14),origin+Vector2(91,26),Color("232122"),2)
 	draw_line(origin+Vector2(91,26),origin+Vector2(95,31),Color("232122"),2)
 	draw_line(origin+Vector2(95,31),origin+Vector2(86,44),Color("232122"),1)
-	if effects>=12 or lens<0.92:
+	if not quality or effects>=12 or lens<0.92:
 		return
 	effects+=1
 	for i in 6:
 		var u=fposmod(t*0.68+i*0.16,1)
 		var d=3+u*7
 		draw_rect(Rect2(point+Vector2(sin(t+i)*4,-u*24),Vector2(d,d)),Color(0.55,0.52,0.45,0.38*(1-u)))
-		if fposmod(t,1.7)<0.48:
+		if not dim and fposmod(t,1.7)<0.48:
 			draw_line(point,point+Vector2((i-3)*3,5+u*14),Color("ffbf53"),1)
 	if fposmod(t,5)<0.16:
 		draw_rect(Rect2(origin+Vector2(18,9),Vector2(29,4)),Color("282724"))
@@ -201,3 +241,8 @@ func cabin(p,origin):
 			var panel=Vector2(29-gap,37)
 			draw_texture_rect_region(art.details,Rect2(base+Vector2(5,9),panel),Rect2(Vector2(5+gap,9),panel))
 			draw_texture_rect_region(art.details,Rect2(base+Vector2(34+gap,9),panel),Rect2(Vector2(34,9),panel))
+	var phase=sim.s.lifts[key].phase
+	var lamp=Color("f0b066") if phase=="exit" else Color("94d9ad") if phase=="board" else Color("8ba3ad")
+	draw_rect(Rect2(base+Vector2(24,3),Vector2(20,3)),lamp)
+	if lens>2 and not no_hud:
+		draw_string(ThemeDB.fallback_font,base+Vector2(0,7),sim.lifts.LABELS[phase],HORIZONTAL_ALIGNMENT_CENTER,68,7,Color("141a1e"))

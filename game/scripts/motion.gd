@@ -1,6 +1,11 @@
 extends RefCounted
 # Presentation snapshots, in atlas pixels. Updated at the end of each model
 # step, even when several steps fall in a single render frame.
+const Crew=preload("res://scripts/crew.gd")
+var fallen=[]
+var doors={}
+var beds={}
+var beds_used={}
 const UNIT := Vector2(140,77)
 const FEET := Vector2(0,26)
 const STATIONS := [-48,-29,-10,10,29,48]
@@ -8,6 +13,13 @@ const WALK_STRIDE := 24.0
 const RUN_STRIDE := 32.0
 
 class Pose:
+	var unit
+	var act=0
+	var hit=-1.0
+	var shot_until=-1.0
+	var turn=-1.0
+	var health=0.0
+	var limp=false
 	var start: Vector2
 	var end: Vector2
 	var phase := 0.0
@@ -18,6 +30,7 @@ class Pose:
 	var since := 0.0
 	var seen := 0
 	var slot := 0
+	var berth=-1
 	var stop := Vector2i(99,99)
 	var cell := Vector2i(99,99)
 	var next := Vector2i(99,99)
@@ -61,6 +74,9 @@ var ball_present := false
 
 func reset(m):
 	poses.clear()
+	fallen.clear()
+	doors.clear()
+	beds.clear()
 	cabins.clear()
 	rotor=0.0
 	rotation=0.0
@@ -104,6 +120,8 @@ func offset(m,a,pose: Pose,p: Vector2i) -> int:
 		preferred=10 if p==a.home else -29
 	elif a.role=="d" and p!=a.home:
 		preferred=29
+	if m.s.get("core",false):
+		preferred=Crew.station(a,m.s.rooms[p],m.s.tasks.get(a.id,{}))
 	if pose.stop==p:
 		preferred=pose.slot
 	pose.stop=p
@@ -117,6 +135,12 @@ func track(m,a,initial=false) -> Pose:
 		poses[a.id]=pose
 		initial=true
 	pose.seen=tick_id
+	pose.unit=a
+	if a.hp<pose.health:
+		pose.hit=m.s.time+0.22
+	pose.health=a.hp
+	pose.limp=a.role!="raid" and a.hp<m.ops.maximum(m,a)*0.65
+	var old_dir=pose.direction
 	var street=a.get("approach",0.0)>0
 	var goal: Vector2
 	if street:
@@ -135,7 +159,11 @@ func track(m,a,initial=false) -> Pose:
 		elif a.goal==a.next and m.s.rooms[a.next].kind!="lift" and not initial:
 			# Reserve the same workstation while approaching or using it.
 			if a.pos==a.next:
-				pose.departure=assign(a.pos,pose.departure)
+				var work=m.s.tasks.get(a.id,{})
+				var wanted=pose.departure
+				if m.s.get("core",false) and work and work.type not in ["wait","return","arrival"]:
+					wanted=Crew.station(a,m.s.rooms[a.pos],work)
+				pose.departure=assign(a.pos,wanted)
 				pose.slot=pose.departure
 			else:
 				pose.arrival=assign(a.next,pose.arrival)
@@ -153,12 +181,37 @@ func track(m,a,initial=false) -> Pose:
 		elif a.pos==a.next and m.s.rooms[a.pos].kind=="lift":
 			shift=42 if a.id%2 else -42
 		goal.x+=shift
+	var job=m.s.tasks.get(a.id,{})
+	pose.act=Crew.activity(m,a,job) if a.pos==a.goal and a.pos==a.next and not street and not a.has("ride") else 0
+	if pose.act==86:
+		var dorm=m.s.rooms[a.pos].kind=="dorm"
+		var count=3 if dorm else 2
+		var capacity=6 if dorm else 4
+		var mask=beds_used.get(a.pos,0)
+		if pose.berth<0 or pose.berth>=capacity or mask & (1<<pose.berth):
+			pose.berth=-1
+			for i in capacity:
+				if not mask & (1<<i):
+					pose.berth=i
+					break
+		if pose.berth>=0:
+			beds_used[a.pos]=mask | (1<<pose.berth)
+			var dx=(-38+38*(pose.berth%count)) if dorm else (-29+58*(pose.berth%count))
+			goal=Vector2(a.pos)*UNIT+FEET+Vector2(dx,-10-19*int(float(pose.berth)/count))
+			beds[a.id]=dx
+		else:
+			pose.act=92
+	elif pose.act==98 and job.get("target",0) in beds:
+		var bed=beds[job.target]
+		goal.x=a.pos.x*UNIT.x+bed+(15 if bed<0 else -15)
+	else:
+		pose.berth=-1
 	pose.start=goal if initial else pose.end
 	pose.phase=fposmod(pose.phase+pose.cycles,1.0)
 	# Smooth a cancelled edge, entry via the checkpoint and changes of station.
 	var limit=52.0 if a.role=="mtf" else 28.0
 	if a.pos==a.next and not street and pose.start.y==goal.y:
-		limit=14.0
+		limit=8.0 if pose.act else 14.0
 	if pose.start.y<FEET.y+m.top_floor*UNIT.y-1 and not street:
 		limit=26.0
 	pose.end=pose.start.move_toward(goal,limit)
@@ -170,6 +223,7 @@ func track(m,a,initial=false) -> Pose:
 	pose.cycles=absf(pose.end.y-pose.start.y)/WALK_STRIDE if vertical and m.s.rooms[a.pos].kind=="stairs" else 0.0 if vertical else absf(dx)/(RUN_STRIDE if pose.running else WALK_STRIDE)
 	pose.direction=int(signf(dx)) if pose.cycles>0 else a.facing
 	var mode=0
+	if a.shot>0: pose.shot_until=m.s.time+0.25
 	if a.shot>0 and pose.cycles==0:
 		mode=40
 		pose.direction=a.facing
@@ -184,11 +238,27 @@ func track(m,a,initial=false) -> Pose:
 	elif a.role=="science" and a.pos==a.home and a.pos==a.goal and a.wait>0 and pose.slot==10:
 		pose.direction=1
 		mode=24
+	if pose.act and not pose.cycles and not a.shot>0:
+		pose.direction=1 if pose.departure<0 else -1
+		if pose.act==98 and job.target in beds:
+			pose.direction=-1 if beds[job.target]<0 else 1
+		if job.get("type")=="project":
+			pose.direction=-pose.direction
+	if not pose.direction:
+		pose.direction=old_dir
+	if old_dir!=pose.direction and not initial:
+		pose.turn=m.s.time
 	if mode!=pose.mode or initial:
 		pose.since=m.s.time-m.STEP
 		if initial and mode==0:
 			pose.since-=a.id%7*0.27
 		pose.mode=mode
+	if not street and a.pos!=a.next and a.pos.y==a.next.y:
+		var edge=Vector2i(maxi(a.pos.x,a.next.x),a.pos.y)
+		var gap=absf(pose.end.x-edge.x*UNIT.x+70)
+		if gap<42: doors[edge]=m.s.time
+		if m.s.rooms[a.next].kind=="gate" or m.s.rooms[a.pos].kind=="gate":
+			doors[Vector3i((a.next if m.s.rooms[a.next].kind=="gate" else a.pos).x,a.pos.y,1)]=m.s.time
 	return pose
 
 func get_pose(m,a) -> Pose:
@@ -221,6 +291,12 @@ func ball(m,e) -> Vector2:
 func snapshot(m,initial=false):
 	tick_id+=1
 	seats.clear()
+	beds_used.clear()
+	beds.clear()
+	while fallen and m.s.time-fallen[0].time>1.3:
+		fallen.pop_front()
+	for edge in doors.keys():
+		if doors[edge]+0.45<m.s.time: doors.erase(edge)
 	for key in cabins.keys():
 		if key not in m.s.lifts:
 			cabins.erase(key)
@@ -248,6 +324,9 @@ func snapshot(m,initial=false):
 	if live!=poses.size():
 		for id in poses.keys():
 			if poses[id].seen!=tick_id:
+				var last=poses[id]
+				if last.unit.hp<=0 and fallen.size()<24:
+					fallen.append({"id":id,"pos":last.end,"role":last.unit.role,"time":m.s.time})
 				poses.erase(id)
 	rotor=fposmod(rotor+rotation,8.0)
 	rotation=move_toward(rotation,2.0 if working else 0.0,0.5)
