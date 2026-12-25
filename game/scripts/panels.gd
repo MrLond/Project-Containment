@@ -87,6 +87,7 @@ func open_menu(key):
 	panel = null
 	view.building = page in ["build","modules","place"]
 	view.ghost = mode if page == "place" else ""
+	view.preview_span=1
 	view.preview = null
 	view.queue_redraw()
 	if page == "":
@@ -136,8 +137,12 @@ func select_cell(cell):
 	else:
 		open_menu("build")
 
+func frame_site():
+	view.zoom=clampf(view.size.x/(12*view.TILE.x),0.85,1.8)
+	view.focus_at(Vector2i(-2,0),true)
+
 func start(fresh):
-	var state = Save.restore() if not fresh else null
+	var state = Save.continue_game() if not fresh else null
 	if fresh:
 		sim.start_site()
 	elif state != null:
@@ -148,8 +153,8 @@ func start(fresh):
 		return
 	page = ""
 	open_menu("end" if sim.s.end else "")
-	view.focus_at(Vector2i.ZERO,true)
-	if not testing and not Save.write(sim.s):
+	frame_site()
+	if not testing and not Save.write(sim.s,Save.CORE_SLOT):
 		message("Ошибка записи")
 
 func ask_new():
@@ -226,6 +231,8 @@ func content(key):
 		"research":
 			live=note(live_text(),GOLD)
 			action("Автовыбор   "+("ВКЛ" if s.auto else "ВЫКЛ"),func(): s.auto=not s.auto; s.priority=""; open_menu("research"))
+			if s.has("science"):
+				note("Наука %d • второй этап требует испытательного зала"%s.science,GOLD)
 			for id in C.OBJECTS:
 				if sim.locate(id)!=sim.NONE and s.get("knowledge",{}).get(id,0)<2 and id in sim.ops.O.PROTOCOLS and id!=s.study.get("id",""):
 					note(Inspect.protocol(sim,id)+("\nУглублённый опыт • нужен испытательный зал" if s.get("knowledge",{}).get(id,0) else ""))
@@ -234,7 +241,7 @@ func content(key):
 				note(report)
 		"start","system":
 			if key == "start":
-				note("PROJECT CONTAINMENT   /   07",GOLD)
+				note("CORE REWORK   /   1.0",GOLD)
 				action("Продолжить",start.bind(false))
 			else:
 				action("Сохранить",func(): call("save_game"))
@@ -253,8 +260,24 @@ func content(key):
 				note(f.get_as_text())
 		"dev":
 			metrics = note("Телеметрия",GOLD)
+			action("Безлимит   /   "+("ВКЛ" if sim.unlimited else "ВЫКЛ"),func(): sim.unlimited=not sim.unlimited; open_menu("dev"))
 			action("+ $50 000",dev_money)
-			action("Создать охранника",dev_staff)
+			if s.get("core",false):
+				for role in C.STAFF:
+					if role!="mtf":
+						action("+ "+C.STAFF[role][0],func(): done(sim.Roster.hire(sim,role,0),"dev"))
+				for id in C.OBJECTS:
+					if sim.locate(id)==sim.NONE:
+						action("Тестовый SCP-"+id,func(): done(sim.acquire(id),"dev"))
+				for p in sim.cells:
+					var r=s.rooms[p]
+					if r.scp:
+						note("SCP-"+r.scp+" • "+(r.get("fault","") if r.get("fault","") else "Штатно"))
+					action("Повредить №%d • "%r.id+C.ROOMS[r.kind][0],func(): sim.ops.Services.damage(sim,p,2); open_menu("dev"))
+				for a in s.people:
+					action("Задача №%d"%a.id,inspect_person.bind(a.id))
+			if not s.get("core",false):
+				action("Создать охранника",dev_staff)
 			action("Маршруты   /   "+("ВКЛ" if view.debug_routes else "ВЫКЛ"),dev_routes)
 			action("Штурм",dev_raid,RED)
 			for id in C.OBJECTS:
@@ -269,6 +292,8 @@ func content(key):
 			action("Начать заново",start.bind(true),RED)
 			action("Назад",cancel_new)
 		"build":
+			if s.has("grid"):
+				note(sim.Foundation.dashboard(sim),GOLD)
 			for pos in s.get("projects",{}):
 				var job=s.projects[pos]
 				note("%s  %s  •  %d%%\n%s"%[C.ROOMS[job.kind][0],pos,100*job.work/job.duration,job.status])
@@ -309,11 +334,12 @@ func content(key):
 					var pick=button(sizes,["Мал.","Сред.","Бол."][n],func(): span=n+1; open_menu("place"),GOLD if n+1==span else ICE)
 					pick.disabled=s.science<sim.K.EXPAND[n]
 				note("Размер %d   •   наука %d   /   пороги 5 и 15"%[span,s.science])
+			view.preview_span=span
 			view.preview = chosen
 			view.valid = not error
 			reveal_cell()
 			note("%s   •   %s" % [r[0],money(r[1]*span)],GOLD,19)
-			note(r[4]+"   /   $%d в день" % r[2])
+			note(r[4]+"   /   $%d в день" % (r[2]*span))
 			note(error if error else "Позиция %d, %d подходит" % [chosen.x,chosen.y],RED if error else ICE)
 			action("Построить",func(): done(sim.build(chosen,mode,span),"","Заказ принят"))
 			action("Другой модуль",open_menu.bind("modules"))
@@ -326,7 +352,7 @@ func content(key):
 		"hire":
 			for i in 3:
 				var candidate=sim.Roster.profile(sim,hiring,s.candidate+i)
-				note("%s  •  квалификация %d\nДопуск %d  /  класс %s  /  смена %d"%[candidate.name,candidate.qualification,candidate.clearance,candidate.class_id,candidate.shift+1])
+				note("%s  •  квалификация %d\n%s\nДопуск %d  /  класс %s  /  смена %d"%[candidate.name,candidate.qualification,candidate.specialty,candidate.clearance,candidate.class_id,candidate.shift+1])
 				action("Нанять  •  "+money(C.STAFF[hiring][3]),func(): done(sim.Roster.hire(sim,hiring,i),"staff"))
 			action("Назад",open_menu.bind("staff"))
 		"staff":
@@ -345,6 +371,10 @@ func content(key):
 				var req=sim.K.SUPPLY[id]
 				note(("ОБЯЗАТЕЛЬНО • " if order.mandatory else "")+("Обнаружен " if order.field else "Перевод ")+"SCP-"+id,GOLD)
 				note("%s ×%d  •  %s\nПодготовка %d с  /  %s\n%s"%[C.OBJECTS[id][0].to_upper(),req[1],req[4],maxi(0,ceili(order.due-s.time)),money(C.OBJECTS[id][2]),order.status])
+				if id=="871":
+					note("Обязательны видеонаблюдение на этаже и класс D.")
+				if id=="012":
+					note("Допустима ячейка хранилища уровня 2.")
 				action("Открыть досье",card.bind(id))
 				if not order.accepted:
 					action("Принять распоряжение",func(): done(sim.Foundation.accept(sim,id),"orders"))
@@ -367,6 +397,8 @@ func content(key):
 			cutoff_text = note("",GOLD)
 			update_finances()
 		"control":
+			if s.has("grid"):
+				note(sim.Foundation.dashboard(sim),GOLD)
 			action("Оценка и журнал",open_menu.bind("journal"),GOLD)
 			if not sim.controls:
 				if s.alert:
@@ -407,6 +439,9 @@ func room_info():
 	note("%s   /   №%d    ур. %d" % [d[0],r.id,r.level],GOLD,19)
 	note(d[4])
 	note("Мест %d   •   $%d в день" % [sim.capacity(r),d[2]*(1+0.2*(r.level-1))])
+	if r.has("parent"):
+		var parent=r.parent
+		action("К основному модулю",select_cell.bind(parent))
 	if r.broken:
 		note("Повреждение • ожидает ремонта",RED)
 	if sim.s.get("core",false) and (r.kind in C.CLASSES or r.kind=="vault"):
@@ -427,6 +462,8 @@ func room_info():
 					order_line(id)
 	live=note(live_text())
 	action("Изменить сектор",open_menu.bind("dept"))
+	if r.scp:
+		note("Научный допуск %d   /   %s"%[sim.K.CLEAR[r.scp],sim.K.SUPPLY[r.scp][4]])
 	if r.kind=="shelter" and not r.broken:
 		action("Разгерметизировать" if r.get("isolated",false) else "Изолировать",toggle_field.bind("isolated"))
 	for a in sim.s.people:
@@ -435,6 +472,8 @@ func room_info():
 	if r.kind == "entry":
 		action("Меню партии",open_menu.bind("system"))
 		return
+	if r.scp and sim.s.get("knowledge",{}).get(r.scp,0)>0:
+		note(sim.K.SUPPLY[r.scp][5]+(" • установлено" if r.level>1 else " • доступно"),GOLD)
 	if r.level < 3 and not r.has("parent"):
 		action("Улучшить   "+money(sim.cost(r)),func(): done(sim.upgrade(chosen),"room"))
 	action("Снести",open_menu.bind("remove"),RED)
@@ -460,7 +499,7 @@ func go_to_event():
 			view.focus_approach()
 		else:
 			view.focus_at(target.pos)
-	elif sim.s.debt > 0:
+	elif sim.s.debt > 0 or sim.s.get("recovery",0)>0:
 		open_menu("finance")
 	else:
 		open_menu("control")
@@ -468,7 +507,7 @@ func go_to_event():
 func update_finances():
 	var net = sim.income-sim.expense
 	finance_text.text = "За сутки     %+d $\n\nДоходы    +%s\nФонд и объекты    %s\nИсследования    %s\n\nРасходы    −%s\nЗарплаты    %s\nПомещения и SCP    %s" % [net,money(sim.income),money(sim.income-sim.research),money(sim.research),money(sim.expense),money(sim.wages),money(sim.expense-sim.wages)]
-	cutoff_text.text = "До нуля %.1f дн.   /   до краха %.1f дн." % [maxf(0,-sim.s.cash/net),maxf(0,-sim.s.cash/net)+(120-sim.s.debt)/60] if net<0 else "Поток неотрицательный"
+	cutoff_text.text = (sim.Foundation.dashboard(sim) if sim.s.has("grid") else "")+("\nДо нуля %.1f дн."%maxf(0,-sim.s.cash/net) if net<0 else "\nПоток неотрицательный")
 
 func reveal_cell():
 	var pt = (Vector2(chosen)*view.TILE-view.center)*view.zoom+size/2

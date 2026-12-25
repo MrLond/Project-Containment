@@ -5,6 +5,7 @@ const C = preload("res://data/config.gd")
 const LIMIT := Vector2i(16, 10)
 const NONE := Vector2i(99,99)
 var lifts=preload("res://scripts/lifts.gd").new()
+var unlimited=false
 var s: Dictionary
 var links := {}
 var routes := {}
@@ -31,9 +32,10 @@ func neighbors(p, kind, skip = NONE) -> Array:
 func blocked(p) -> bool:
 	return p in s.rooms and (s.locked.has(s.rooms[p].zone) or s.rooms[p].get("isolated",false))
 
-func rebuild():
+func rebuild(topology_changed=true):
 	links.clear()
-	routes.clear()
+	if topology_changed:
+		routes.clear()
 	cells = s.rooms.keys()
 	lifts.rebuild(self)
 	chambers.clear()

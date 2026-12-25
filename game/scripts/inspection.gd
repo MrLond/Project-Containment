@@ -17,7 +17,7 @@ static func agent(m,id):
 			continue
 		var j=m.s.tasks.get(id,{})
 		var job="Патруль" if a.role=="guard" else "Дежурство"
-		if a.role in ["guard","mtf"] and (m.s.events or m.s.raiders):
+		if a.role in ["guard","rapid","mtf"] and (m.s.events or m.s.raiders):
 			job="Реагирование"
 		var target=m.s.rooms.get(a.goal,{}).get("id",0)
 		var status=j.get("status","В пути" if a.progress else "На месте")
@@ -28,6 +28,10 @@ static func agent(m,id):
 		var info=""
 		if a.has("name"):
 			info="%s  •  класс %s  /  допуск %d\nКвалификация %d   •   опыт %d\nУсталость %d   •   стресс %d   •   голод %d\n"%[a.name,a.class_id,a.clearance,a.qualification,a.experience,a.fatigue,a.stress,a.hunger]
+			info+=a.specialty+"   /   смена %d\n"%(a.shift+1)
+		if a.get("expertise",{}):
+			for object_id in a.expertise:
+				info+="SCP-%s  •  опытов %d\n"%[object_id,a.expertise[object_id]]
 		return info+"%s  /  №%03d\n%s   %d / %d\n\n%s  •  %s\nЦель  №%03d\n%s"%[m.C.STAFF[a.role][0],id,O.HEALTH[m.ops.health(m,a)],ceili(a.hp),m.ops.maximum(m,a),j.get("label",job),status,target,j.get("reason","")]
 	return "Сотрудник выбыл"
 
@@ -38,7 +42,7 @@ static func room(m,p):
 	for a in m.s.people:
 		if a.hp<=0:
 			continue
-		if a.pos==p:
+		if a.pos==p and not a.has("ride") and a.get("approach",0)<=0:
 			count+=1
 		if a.home==p or m.s.tasks.get(a.id,{}).get("place")==p:
 			staff.append("№"+str(a.id))
@@ -74,7 +78,7 @@ static func room(m,p):
 
 static func protocol(m,id):
 	var c=O.PROTOCOLS[id]
-	return "SCP-%s   /   %d очк.\nУчёные %d   •   охрана %d   •   D %d\nЛаборатория + %s\n%s   •   %d с   •   риск %d%%"%[id,m.s.points.get(id,0),c[0],c[1],c[2],O.EQUIPMENT[c[3]],"Дистанционно" if c[4] else "В камере",c[6],roundi(c[9]*100)]
+	return ("Допуск %d"%m.K.CLEAR[id]+("   •   врач" if id=="871" else "")+"\n" if m.s.get("core",false) else "")+"SCP-%s   /   %d очк.\nУчёные %d   •   охрана %d   •   D %d\nЛаборатория + %s\n%s   •   %d с   •   риск %d%%"%[id,m.s.points.get(id,0),c[0],c[1],c[2],O.EQUIPMENT[c[3]],"Дистанционно" if c[4] else "В камере",c[6],roundi(c[9]*100)]
 
 static func study(m):
 	var s=m.s

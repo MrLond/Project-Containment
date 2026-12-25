@@ -8,6 +8,7 @@ var autosave := 0.0
 var elapsed := 0.0
 var frozen := false
 var incident: Button
+var tick_us=0
 
 func _ready():
 	TranslationServer.set_locale("ru")
@@ -24,10 +25,12 @@ func _ready():
 	hud.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	resized.connect(layout)
 	layout()
-	if not testing and Save.restore() != null:
+	if not testing:
+		frame_site()
+	if not testing and Save.continue_game() != null:
 		open_menu("start")
 	else:
-		message("Стройка   /   Выберите класс и поставьте камеру у шлюза")
+		message("R — исследование SCP-500   •   B — стройка   •   F — питание и бюджет")
 
 func layout():
 	if not is_node_ready():
@@ -104,13 +107,18 @@ func refresh():
 		status = "КПП   /   До штурма %d с" % ceili(eta) if eta>0 else "ШТУРМ"
 	if s.events:
 		var e = s.events.values()[0]
-		status = "ЧС    /   Зона %d   •   SCP-%s" % [s.rooms[e.home].zone,e.id]
+		status = "ЧС    /   №%d   •   SCP-%s" % [s.rooms[e.home].id,e.id]
+		if s.get("core",false):
+			status+=" • "+e.get("cause","")
 	if s.events and s.raiders:
 		status += " + КПП %d с" % ceili(s.raiders[0].approach) if s.raiders[0].get("approach",0)>0 else " + ШТУРМ"
 	if s.events.size()>1:
 		status += "  ×%d" % s.events.size()
 	if s.eta > 0 or s.stay>0:
 		status += "   МОГ   %d с" % ceili(maxf(s.eta,s.stay))
+	if s.get("recovery",0)>0:
+		incident.visible=true
+		status+="  Восстановление %d с"%ceili(s.recovery-s.time)
 	if s.debt > 0 or s.loss>1:
 		incident.visible = true
 		status += "   " + ("Долг   %d с" % ceili(120-s.debt) if s.debt>0 else "Риск %d%%" % int(s.loss/1.2))
@@ -121,7 +129,7 @@ func refresh():
 	incident.text = status
 	incident.reset_size()
 	clock_label.text = "   ДЕНЬ %02d    /    %02d:%02d" % [sim.day(),int(sim.s.time*24/60)%24,int(sim.s.time*24)%60]
-	money_label.text = money(sim.s.cash)
+	money_label.text = "∞ $" if sim.unlimited else money(sim.s.cash)
 	var net = sim.income-sim.expense
 	flow.text = "%+d $ / день" % net
 	flow.modulate = Color("b0c9a8") if net >= 0 else RED
@@ -138,7 +146,11 @@ func _process(delta):
 			view.clamp_camera(false)
 	view.camera_frame(delta)
 	if page not in ["start","end","new"]:
+		var begin=Time.get_ticks_usec()
+		var before=sim.s.time
 		sim.advance(minf(delta,0.5))
+		if sim.s.time>before:
+			tick_us=roundi((Time.get_ticks_usec()-begin)*sim.STEP/(sim.s.time-before))
 		view.motion.sample(sim)
 		if sim.s.end:
 			open_menu("end")
@@ -157,7 +169,7 @@ func _process(delta):
 		if page == "finance":
 			update_finances()
 		if page == "dev" and is_instance_valid(metrics):
-			metrics.text = "%d FPS   /   %d модулей   /   %d агентов" % [Engine.get_frames_per_second(),sim.cells.size(),sim.s.people.size()+sim.s.raiders.size()]
+			metrics.text = "%d FPS   /   %d модулей   /   %d агентов\nТакт со снимком движения %d мкс" % [Engine.get_frames_per_second(),sim.cells.size(),sim.s.people.size(),tick_us]
 		if Time.get_ticks_msec() > until:
 			toast.text = ""
 		toast.visible = not toast.text.is_empty()
@@ -166,7 +178,7 @@ func save_game(show = true):
 	autosave = 0
 	if testing or page == "start" or not is_node_ready():
 		return
-	if not Save.write(sim.s):
+	if not Save.write(sim.s,Save.CORE_SLOT):
 		message("Ошибка записи")
 	elif show:
 		message("Сохранено")
@@ -180,7 +192,9 @@ func _notification(what):
 	elif what in [NOTIFICATION_APPLICATION_RESUMED,NOTIFICATION_APPLICATION_FOCUS_IN]:
 		frozen = false
 
-func _unhandled_key_input(event):
+func _input(event):
+	if not event is InputEventKey:
+		return
 	if not event.pressed or event.echo or page in ["start","new","end"]:
 		return
 	match event.keycode:
@@ -195,3 +209,5 @@ func _unhandled_key_input(event):
 		KEY_F5: save_game()
 		KEY_HOME: view.focus_at(Vector2i.ZERO)
 		KEY_F3: open_menu("dev")
+		_: return
+	get_viewport().set_input_as_handled()

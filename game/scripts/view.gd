@@ -11,6 +11,7 @@ var moved := false
 var building := false
 var ghost = ""
 var preview = null
+var preview_span=1
 var valid := false
 
 func focus_at(cell: Vector2i, instant=false):
@@ -149,7 +150,7 @@ func plaque(base,r,id):
 	var title = "SCP-"+id if id else sim.C.ROOMS[r.kind][0].to_upper()
 	var location=base+Vector2(0,75)
 	var ink=art.accent(sim.sector(r.kind))
-	if lens>=1.55:
+	if lens>=0.95 and sim.s.get("core",false) or lens>=1.55:
 		var tag=("%03d   "%r.id if lens>=2.6 else "")+title
 		var sz=7 if lens>=2.9 else 8
 		var w=ThemeDB.fallback_font.get_string_size(tag,HORIZONTAL_ALIGNMENT_LEFT,-1,sz).x
@@ -179,7 +180,8 @@ func _draw():
 	var zones={}
 	var hazards={}
 	for e in s.events.values():
-		zones[s.rooms[e.home].zone]=true
+		if s.rooms[e.home].zone:
+			zones[s.rooms[e.home].zone]=true
 		hazards[e.pos]=true
 		for p in e.spread:
 			hazards[p]=true
@@ -196,6 +198,21 @@ func _draw():
 				var id=r.scp if not r.scp in s.stolen else ""
 				var key=id if id else r.kind
 				draw_texture(art.frames[key][r.id%2+int(alarm)*2],base)
+				if r.kind in ["generator","backup"]:
+					for dx in [21,55,89]:
+						draw_rect(Rect2(base+Vector2(dx,29),Vector2(29,34)),Color("222e32"))
+						draw_rect(Rect2(base+Vector2(dx+2,31),Vector2(25,30)),Color("586564"))
+						for line in 5:
+							draw_rect(Rect2(base+Vector2(dx+5,35+line*4),Vector2(19,2)),Color("1a292a"))
+						draw_rect(Rect2(base+Vector2(dx+6,56),Vector2(8,3)),Color("9ce5a2") if r.kind=="generator" or s.get("grid",{}).get("backup",false) else Color("f5bc50"))
+				if r.kind=="dorm":
+					for dx in [20,76]:
+						for dy in [31,51]:
+							draw_rect(Rect2(base+Vector2(dx,dy),Vector2(45,12)),Color("4e666e"))
+							draw_rect(Rect2(base+Vector2(dx,dy),Vector2(45,4)),Color("9eb5b6"))
+							draw_rect(Rect2(base+Vector2(dx+1,dy-2),Vector2(12,5)),Color("ded8c4"))
+							for leg in [0,43]:
+								draw_rect(Rect2(base+Vector2(dx+leg,dy-6),Vector2(2,20)),Color("282f2e"))
 				if r.kind=="stairs":
 					for step in 13:
 						draw_rect(Rect2(base+Vector2(12+step*8,60-step*4),Vector2(10,4)),Color("b8bca9"))
@@ -221,7 +238,7 @@ func _draw():
 			elif building:
 				draw_rect(box.grow(-1),Color("cccab43f"),false,1)
 				draw_rect(Rect2(base-Vector2(1,1),Vector2(3,3)),Color("bcb7a3a0"))
-			if preview==p:
+			if preview==p or (preview!=null and preview_span>1 and p.y==preview.y and (p.x-preview.x)*(1 if preview.x>=0 else -1) in range(1,preview_span)):
 				if ghost and not p in s.rooms:
 					draw_texture(art.tiles[ghost],base,Color(1,1,1,0.65))
 				draw_rect(box.grow(-1),Color("b2d994") if valid else Color("ef715e"),false,2)

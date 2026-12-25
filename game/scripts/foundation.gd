@@ -22,12 +22,12 @@ static func orders(m):
 			order.status=m.acquire(id)
 		if m.locate(id)!=m.NONE:
 			s.cash+=K.REWARD
-			s.trust=mini(100,s.trust+3)
+			s.trust=mini(100,s.trust+K.TRUST_COST.order)
 			s.orders.erase(id)
 			m.ops.log_event(m,"Принят SCP-"+id)
 		elif order.mandatory and not order.late and s.time>=order.due:
 			order.late=true
-			s.trust=maxi(0,s.trust-10)
+			s.trust=maxi(0,s.trust-K.TRUST_COST.late)
 			m.ops.log_event(m,"Срок распоряжения SCP-"+id+" истёк • доверие −10")
 
 static func suitable(m,r,id):
@@ -52,3 +52,55 @@ static func complete(m,d,t,value):
 			var a=d.people[uid]
 			a.expertise[t.id]=a.expertise.get(t.id,0)+1
 	d.log_event(m,"Открыто • "+FINDINGS[t.id][s.knowledge[t.id]-1])
+
+static func review(m):
+	var s=m.s
+	var ruined=0
+	var damaged=0
+	var held=0
+	for r in s.rooms.values():
+		ruined+=int(r.wear==3)
+		damaged+=int(r.broken)
+		held+=int(r.scp!="" and not r.get("fault","") and r.scp not in s.events and r.scp not in s.stolen)
+	if ruined==m.cells.size():
+		s.end="Комплекс уничтожен"
+	if int(s.time)%60==0:
+		if held>0 and not s.events and not damaged and not s.alert:
+			s.trust=mini(100,s.trust+1)
+		if not m.unlimited and s.debt>=60:
+			s.trust-=6
+	if s.events and int(s.time)%15==0:
+		for e in s.events.values():
+			if e.age>=30:
+				s.trust-=4
+	var crisis=damaged>=3 or s.loss>=45 or (not m.unlimited and s.debt>=60)
+	if s.recovery>0:
+		if not damaged and not s.events and s.cash>=0 and held:
+			s.recovery=0
+			s.trust=mini(100,s.trust+8)
+			m.ops.log_event(m,"План восстановления выполнен • доверие +8")
+		elif s.time>=s.recovery:
+			s.recovery=0
+			s.trust-=K.PENALTY
+			m.ops.log_event(m,"План восстановления сорван")
+	elif crisis and s.time>=s.get("next_aid",0):
+		s.cash+=K.GRANT
+		s.recovery=s.time+K.RECOVERY
+		s.next_aid=s.time+K.RECOVERY*2
+		m.Inc.log_event(m,"Резерв Фонда +$%d • план восстановления в финансах"%K.GRANT)
+		if s.speed>1:
+			s.speed=1
+	if s.trust<=0:
+		s.end="Директор отстранён • доверие исчерпано"
+	if s.end:
+		s.speed=0
+
+static func dashboard(m):
+	var s=m.s
+	var g=s.grid
+	var text="Доверие %d / 100   •   Наука %d\nНагрузка %d / %d кВт   •   резерв %d %s"%[s.trust,s.science,g.load,g.main,g.reserve,"включён" if g.backup else ""]
+	if g.used<g.load:
+		text+="\nНе запитано %d кВт"%(g.load-g.used)
+	if s.recovery>0:
+		text+="\nЗа %d с устраните поломки и ЧС, погасите долг, обеспечьте содержание SCP"%ceili(s.recovery-s.time)
+	return text

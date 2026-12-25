@@ -74,9 +74,10 @@ static func start(m,d,id):
 	var subject=0
 	for i in 3:
 		for n in c[i]:
-			var a=d.pick(m,ROLES[i],dest,members)
+			var clearance=m.K.CLEAR[id] if i==0 and s.get("core",false) else 0
+			var a=d.pick(m,ROLES[i],dest,members,clearance)
 			if not a:
-				return "Нет свободных • "+m.C.STAFF[ROLES[i]][0]
+				return "Нет свободных • "+m.C.STAFF[ROLES[i]][0]+(" • допуск %d"%clearance if clearance else "")
 			if not eligible(m,d,a.home) or not d.reachable(m,a.pos,a.home):
 				return "Нет доступа к рабочему месту"
 			members.append(a.id)
@@ -86,6 +87,11 @@ static func start(m,d,id):
 				subject=a.id
 				if not d.arrived(a,a.home):
 					return "Ожидается возврат D"
+	if s.get("core",false) and id=="871":
+		var medic=d.pick(m,"doctor",dest,members)
+		if not medic:
+			return "Нужен врач для контроля"
+		members.append(medic.id)
 	s.study={"id":id,"home":p,"site":dest,"lab":facilities.lab,"gear":facilities[c[3]],"members":members,"guard":escort,"subject":subject,"stage":0,"elapsed":0.0,"reason":"","wounded":false}
 	if "testlab" in facilities:
 		s.study.extra=facilities.testlab
@@ -152,6 +158,8 @@ static func plan(m,d):
 			j.convoy=true
 			# Scientists behind the subject, armed escort at the front.
 			var rank=t.members.find(uid)
+			if a.role=="doctor":
+				rank=c[0]+1
 			if t.guard and uid==t.guard:
 				rank=t.members.size()-1
 			elif uid==t.subject:
@@ -165,6 +173,7 @@ static func plan(m,d):
 	var lead=d.people[t.members[0]]
 	var risk=c[9]
 	if s.get("core",false):
+		risk*=0.75 if lead.specialty=="Снижение риска" else 1.0
 		risk*=clampf((1+lead.fatigue/150+lead.stress/200)/(lead.qualification+lead.expertise.get(t.id,0)),0.25,2)
 	if t.stage==4 and m.rng.randf()<risk:
 		var victim=d.people[t.subject if t.subject else t.members[0]]

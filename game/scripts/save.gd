@@ -1,6 +1,11 @@
 extends RefCounted
 
 const VERSION = 5
+const CORE_SLOT="user://site-core-v1.bin"
+
+static func continue_game():
+	var state=restore(CORE_SLOT)
+	return state if state!=null else restore()
 
 static func read(path: String):
 	if not FileAccess.file_exists(path):

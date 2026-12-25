@@ -103,7 +103,7 @@ static func tick(m):
 					s.escaped = true
 					s.loss += 24.0
 					if s.get("core",false):
-						s.trust=maxi(0,s.trust-15)
+						s.trust=maxi(0,s.trust-m.K.TRUST_COST.theft)
 						m.Foundation.issue(m)
 					Inc.log_event(m,"Похищен SCP-"+a.loot)
 				s.raiders.remove_at(i)

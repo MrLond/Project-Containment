@@ -36,6 +36,7 @@ func reset():
 	account()
 
 func restore(state):
+	unlimited=false
 	s = state
 	rng.state = s.seed_state
 	carry = 0
@@ -64,19 +65,27 @@ func start_site():
 	acquire("500")
 	s.cash=float(C.START)
 	enable_core()
+	s.people.back().clearance=4
 	restored.emit()
 
 func enable_core():
+	var legacy=not s.has("core")
 	s.merge({"core":true,"hot":{},"candidate":s.uid,"science":0,"projects":{},"trust":K.TRUST,"orders":{},"knowledge":{},"recovery":0.0})
 	if s.alarm_mode in ["breach","raid"]:
 		Response.set_alarm(self,"")
 	for e in s.events.values():
 		e.merge({"cause":"Прежний инцидент"})
 	for a in s.people:
+		if legacy and a.role=="science":
+			a.clearance=4
 		if a.role=="mtf" and not a.temp:
 			a.role="rapid"
 			a.hp=minf(a.hp,C.STAFF.rapid[4])
 		a.merge(Roster.profile(self,a.role,a.id))
+	if legacy and not counts.get("engineer",0):
+		var engineer=agent("engineer",Vector2i.ZERO)
+		engineer.approach=K.INTAKE
+		s.people.append(engineer)
 	ops.init(self)
 	Infra.power(self)
 	Foundation.issue(self)
@@ -124,8 +133,11 @@ func tick():
 		if (a.id not in assigned or not ops.execute(self,a)) and not Response.respond(self,a):
 			Work.duty(self,a)
 	lifts.tick(self)
-	s.cash += (income-expense)*STEP/DAY
+	if not unlimited:
+		s.cash += (income-expense)*STEP/DAY
 	s.stats.peak = maxf(s.stats.peak,s.cash)
 	Session.tick(self)
+	if s.get("core",false) and roundi(s.time*10)%10==0:
+		Foundation.review(self)
 	s.seed_state = rng.state
 	stepped.emit()

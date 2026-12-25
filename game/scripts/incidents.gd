@@ -14,7 +14,7 @@ static func breach(m,id,cause="Ручной запуск"):
 	m.s.events[id] = {"id":id,"cause":cause,"pos":p,"home":p,"prev":m.NONE,"age":0.0,"delay":1.5,"amount":float(m.C.OBJECTS[id][7]),"spread":[p]}
 	m.s.stats.breaches += 1
 	if m.s.get("core",false):
-		m.s.trust=maxi(0,m.s.trust-4)
+		m.s.trust=maxi(0,m.s.trust-m.K.TRUST_COST.incident)
 		if m.s.speed>1:
 			m.s.speed=1
 	m.account()
@@ -50,7 +50,7 @@ static func tick(m):
 		if e.amount <= 0:
 			m.s.events.erase(id)
 			if m.s.get("core",false):
-				m.s.trust=mini(100,m.s.trust+2)
+				m.s.trust=mini(100,m.s.trust+m.K.TRUST_COST.resolved)
 				m.s.rooms[e.home].fed=m.s.time
 			m.account()
 			log_event(m,"Восстановлено содержание SCP-"+id)

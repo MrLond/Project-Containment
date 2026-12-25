@@ -3,12 +3,17 @@ const K=preload("res://data/core.gd")
 
 static func profile(m,role,index):
 	var level=1+index%3
-	return {"name":K.NAMES[index%K.NAMES.size()]+" "+["А.","В.","С.","Д.","Е."][int(index/3.0)%5],"qualification":level,"specialty":m.C.STAFF[role][0],"clearance":mini(4,K.CLEARANCE.get(role,2)+int(level==3 and role!="d")),"class_id":"D" if role=="d" else "B" if role=="admin" else "C","experience":0.0,"expertise":{},"fatigue":0.0,"stress":0.0,"hunger":0.0,"hygiene":0.0,"shift":index%3}
+	return {"name":K.NAMES[index%K.NAMES.size()]+" "+["А.","В.","С.","Д.","Е."][int(index/3.0)%5],"qualification":level,"specialty":K.SPECIALTIES[index%3],"clearance":mini(4,K.CLEARANCE.get(role,2)+int(level==3 and role!="d")),"class_id":"D" if role=="d" else "B" if role=="admin" else "C","experience":0.0,"expertise":{},"fatigue":0.0,"stress":0.0,"hunger":0.0,"hygiene":0.0,"shift":index%3}
 
 static func hire(m,role,index):
 	if role=="mtf" or role not in m.C.STAFF or index not in range(3):
 		return "Нет такого кандидата"
 	var result=m.staff(role)
+	if result and role=="engineer" and not m.slots.engineer and not m.counts.engineer and (m.s.cash>=m.C.STAFF.engineer[3] or m.unlimited):
+		m.s.people.append(m.agent(role,Vector2i.ZERO))
+		m.s.cash-=0 if m.unlimited else m.C.STAFF.engineer[3]
+		m.account()
+		result=""
 	if result:
 		return result
 	var a=m.s.people.back()
@@ -43,7 +48,7 @@ static func plan(m,d):
 	for a in d.people.values():
 		if a.id in d.jobs or a.temp or a.role=="d" or a.get("approach",0)>0 or a.hp<=0:
 			continue
-		if m.s.alert or m.s.events or m.s.raiders:
+		if m.s.alert or a.pos.y in m.s.hot or a.role in ["guard","rapid"] and (m.s.events or m.s.raiders):
 			continue
 		var choice=""
 		var urgency=1.0

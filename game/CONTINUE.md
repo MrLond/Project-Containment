@@ -1,3 +1,9 @@
+# Актуальная ветка Core Rework 1.0
+
+Сначала см. [DEV_STATUS.md](DEV_STATUS.md), [GDD.md](GDD.md) и [ARCHITECTURE.md](ARCHITECTURE.md). Windows-сборка в ../build/ProjectContainment-Core-1.0.exe. Для отката сохранены backup/pre-core-v1-71683cc и старая сборка 7. Старый слот не перезаписывается.
+
+## Исторические заметки до переработки
+
 # Передача проекта 0.1.0
 
 Шесть этапов пройдены локально. Исходники находятся здесь, репозиторий на уровень выше, инструменты в ../.tools и сборки в ../build. Godot 4.8, GDScript. Основная сцена scenes/game.tscn. Начните с README.md и AGENTS.md. Команда из корня Git — `& .\game\tests\run.ps1`. 19 тестовых сценариев пройдены. Фактические измерения и инструкции в docs/TESTING.md.

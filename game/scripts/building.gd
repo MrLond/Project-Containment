@@ -11,7 +11,7 @@ func check(p: Vector2i, kind: String) -> String:
 		return "За пределами площадки"
 	if p in s.rooms:
 		return "Клетка занята"
-	if s.cash < C.ROOMS[kind][1]:
+	if not unlimited and s.cash < C.ROOMS[kind][1]:
 		return "Не хватает средств"
 	var adj = neighbors(p,kind)
 	if not adj:
@@ -48,7 +48,7 @@ func install(p,kind) -> String:
 			if sector(s.rooms[q].kind) == sector(kind):
 				r.zone = s.rooms[q].zone
 	s.rooms[p] = r
-	s.cash -= C.ROOMS[kind][1]
+	s.cash -= 0 if unlimited else C.ROOMS[kind][1]
 	rebuild()
 	return ""
 
@@ -72,6 +72,9 @@ func upgrade(p) -> String:
 
 func demolish(p) -> String:
 	var r = s.rooms[p]
+	for job in s.get("projects",{}).values():
+		if not job.upgrade and p in neighbors(job.cells[0],job.kind) and neighbors(job.cells[0],job.kind).size()==1:
+			return "Отмените стройку за этим модулем"
 	if p in s.get("projects",{}):
 		return "Сначала отмените работы"
 	if r.get("width",1)>1:
@@ -114,4 +117,6 @@ func demolish(p) -> String:
 		root.width-=1
 	s.rooms.erase(p)
 	rebuild()
+	if s.get("core",false):
+		self.ops.dirty=true
 	return ""

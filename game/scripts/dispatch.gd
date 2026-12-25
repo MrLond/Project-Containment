@@ -66,11 +66,11 @@ func assign(a,kind,p,label,target=0,reason=""):
 	jobs[a.id]={"type":kind,"priority":O.PRIORITY[kind],"role":a.role,"place":p,"label":label,"target":target,"reason":reason,"status":"На месте" if arrived(a,p) else "В пути"}
 	return true
 
-func pick(m,role,p,exclude=[]):
+func pick(m,role,p,exclude=[],clearance=0):
 	var result=null
 	var best=INF
 	for a in free.get(role,[]):
-		if a.id in jobs or a.id in exclude or health(m,a)<(3 if role in ["engineer","doctor"] else 4):
+		if a.get("clearance",4)<clearance or a.id in jobs or a.id in exclude or health(m,a)<(3 if role in ["engineer","doctor"] else 4):
 			continue
 		var d=a.pos.distance_squared_to(p)
 		if d<best and reachable(m,a.pos,p):
@@ -120,7 +120,10 @@ func tick(m):
 	if risk!=unsafe:
 		unsafe=risk
 		m.danger=risk
-		m.routes.clear()
+		# Danger affects only safe routes. Preserve patrol and response trees.
+		for key in m.routes.keys():
+			if key.z>=2:
+				m.routes.erase(key)
 		dirty=true
 	if roundi(m.s.time*10)%10==1:
 		Security.vitals(m,self)
@@ -145,6 +148,7 @@ func plan(m):
 	Research.plan(m,self)
 	if m.s.get("core",false):
 		m.Containment.daily(m,self)
+		m.Containment.watch(m,self)
 	Services.repairs(m,self)
 	if m.s.get("core",false):
 		m.Infra.plan(m,self)
@@ -184,6 +188,7 @@ func execute(m,a):
 		j.status="На месте"
 		return true
 	if not reachable(m,a.pos,a.goal):
+		j.reason="Маршрут заблокирован"
 		j.status="Ожидание обхода"
 		return true
 	j.status="В пути"

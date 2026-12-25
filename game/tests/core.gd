@@ -4,6 +4,7 @@ const Sim=preload("res://scripts/sim.gd")
 func _initialize():
 	var m=Sim.new()
 	m.start_site()
+	m.rng.seed=1234
 	assert(m.locate("500")!=m.NONE and m.s.people.size()==3)
 	assert(not m.Roster.hire(m,"guard",2))
 	var g=m.s.people.back()

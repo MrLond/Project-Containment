@@ -29,8 +29,12 @@ func account():
 			continue
 		counts[a.role] += 1
 		if a.hp > 0:
+			if a.working and a.role=="admin":
+				income+=preload("res://data/core.gd").ADMIN
+			if a.working and a.role=="service":
+				expense-=preload("res://data/core.gd").SAVINGS
 			wages += C.STAFF[a.role][2]
-			if a.role in ["science","d"] and a.working and s.get("study",{}).get("stage",-1)==3 and a.pos in s.rooms and not blocked(a.pos):
+			if a.role in ["science","d"] and a.id in s.get("study",{}).get("members",[]) and a.working and s.get("study",{}).get("stage",-1)==3 and a.pos in s.rooms and not blocked(a.pos):
 				var r = s.rooms[s.study.home]
 				if r.scp and not r.broken and r.scp not in s.events and r.scp not in s.stolen:
 					research += (C.RESEARCH if a.role == "science" else C.ASSIST)*s.rooms[a.home].level
@@ -50,11 +54,13 @@ func agent(role, home, temp = false):
 const RosterData=preload("res://scripts/roster.gd")
 
 func staff(role, add = true) -> String:
+	if s.get("core",false) and role=="engineer" and not add and counts.engineer<=1 and not slots.engineer:
+		return "Сначала постройте мастерскую"
 	if s.get("core",false) and role=="mtf":
 		return "МОГ вызывается через центр управления"
 	var data = C.STAFF[role]
 	if add:
-		if s.cash < data[3]:
+		if not unlimited and s.cash < data[3]:
 			return "Не хватает средств"
 		for p in cells:
 			if s.rooms[p].kind != data[1]:
@@ -64,7 +70,7 @@ func staff(role, add = true) -> String:
 				if a.home == p:
 					used += 1
 			if used < capacity(s.rooms[p]):
-				s.cash -= data[3]
+				s.cash -= 0 if unlimited else data[3]
 				s.people.append(agent(role,p))
 				account()
 				return ""
@@ -89,7 +95,7 @@ func acquire(id, target = NONE) -> String:
 	var data = C.OBJECTS[id]
 	if locate(id) != NONE:
 		return "Уже в комплексе"
-	if s.cash < data[2]:
+	if not unlimited and s.cash < data[2]:
 		return "Не хватает средств"
 	for p in chambers:
 		var r = s.rooms[p]
@@ -98,7 +104,7 @@ func acquire(id, target = NONE) -> String:
 			r.scp = id
 			r.fed=s.time
 			r.fault=""
-			s.cash -= data[2]
+			s.cash -= 0 if unlimited else data[2]
 			s.stats.acquired += 1
 			account()
 			return ""

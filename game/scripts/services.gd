@@ -8,12 +8,13 @@ static func damage(m,p,amount=1):
 	r.broken=r.wear>=2
 	if before<2 and r.broken:
 		m.ops.log_event(m,"Отказ • №%d "%r.id+m.C.ROOMS[r.kind][0])
+		var access_changed=not m.s.locked.is_empty() and r.kind=="gate" or r.get("isolated",false)
 		if r.kind=="gate":
 			for q in m.links[p]:
 				m.s.locked.erase(m.s.rooms[q].zone)
 		if r.kind=="shelter":
 			r.isolated=false
-		m.rebuild()
+		m.rebuild(access_changed)
 		m.account()
 	m.ops.dirty=true
 
@@ -109,6 +110,8 @@ static func perform(m,d,a,j):
 		if r.id!=j.target or m.blocked(a.pos):
 			return
 		var price=m.C.ROOMS[r.kind][1]*m.C.REPAIR*maxi(1,r.wear-1) if r.wear or r.broken else 0
+		if m.unlimited:
+			price=0
 		if price>m.s.cash and price>0:
 			j.reason="Не хватает средств"
 			return
@@ -123,5 +126,5 @@ static func perform(m,d,a,j):
 			r.effort=0.0
 			r.service=m.s.time
 			d.dirty=true
-			m.rebuild()
+			m.rebuild(false)
 			m.account()

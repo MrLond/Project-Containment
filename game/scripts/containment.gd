@@ -10,7 +10,7 @@ static func reason(m,p):
 		return "Нет питания • "+K.SUPPLY[id][4]
 	if r.wear and r.level==1:
 		return "Повреждение • "+K.SUPPLY[id][4]
-	if id=="914" and m.counts.guard<2:
+	if id=="914" and (m.counts.guard<2 or m.s.time-r.get("staffed",r.get("fed",0))>18):
 		return "Нужны два сотрудника СБ"
 	if id=="871":
 		if m.s.time-r.get("fed",0)>m.DAY:
@@ -86,3 +86,19 @@ static func daily(m,d):
 	var a=d.pick(m,"d",p)
 	if a:
 		d.assign(a,"feeding",p,"Суточный протокол SCP-871")
+
+static func watch(m,d):
+	var p=m.locate("914")
+	if p==m.NONE or m.s.alert or m.s.events or m.s.raiders or m.blocked(p):
+		return
+	var present=0
+	for a in d.free.get("guard",[]):
+		if d.arrived(a,p) and a.hp>0:
+			present+=1
+	if present>=2:
+		m.s.rooms[p].staffed=m.s.time
+	var escort=1 if m.s.study and m.s.study.id=="914" else 0
+	for i in 2-escort:
+		var a=d.pick(m,"guard",p)
+		if a:
+			d.assign(a,"shift",p,"Охрана SCP-914")

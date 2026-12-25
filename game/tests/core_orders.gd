@@ -1,0 +1,32 @@
+extends SceneTree
+const Sim=preload("res://scripts/sim.gd")
+func _initialize():
+	var m=Sim.new()
+	m.start_site()
+	m.rng.seed=123
+	m.s.auto=false
+	m.s.science=15
+	assert(not m.build(Vector2i(-8,0),"vault",2))
+	m.advance(24)
+	var p=Vector2i(-9,0)
+	assert(m.s.rooms[p].kind=="vault")
+	assert(not m.Foundation.accept(m,"012"))
+	assert(m.locate("012")==m.NONE)
+	assert(not m.upgrade(p))
+	m.advance(19)
+	assert(m.locate("012")==p)
+	assert(m.s.orders.has("871"))
+	assert(not m.s.orders.has("012"))
+	assert(not m.ops.Research.request(m,"012"))
+	m.advance(55)
+	assert(m.s.knowledge.get("012",0)==1)
+	assert(not m.staff("science",false))
+	assert(m.s.knowledge["012"]==1)
+	assert(not m.Inc.breach(m,"012","Проверка экрана"))
+	assert(not m.Response.command(m,"call"))
+	m.advance(12)
+	assert(m.s.people.any(func(a): return a.temp))
+	m.advance(85)
+	assert(not m.s.people.any(func(a): return a.temp))
+	print("PASS vault, field dossier, remote study, institutional knowledge and MTF departure")
+	quit()

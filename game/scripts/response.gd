@@ -39,9 +39,9 @@ static func command(m,key,zone=0):
 				return "Нет активной угрозы"
 			if s.eta > 0 or s.stay > 0 or s.people.any(func(unit): return unit.temp):
 				return "Отряд уже направлен"
-			if s.cash < m.C.CALL:
+			if not m.unlimited and s.cash < m.C.CALL:
 				return "Недостаточно средств"
-			s.cash -= m.C.CALL
+			s.cash -= 0 if m.unlimited else m.C.CALL
 			s.eta = 10.0
 		_:
 			return "Неизвестная команда"
@@ -66,10 +66,10 @@ static func review_alarm(m):
 		set_alarm(m,"breach" if s.events else "")
 
 static func train(m,i):
-	if m.s.training[i]>=3 or m.s.cash < m.C.TRAIN:
+	if m.s.training[i]>=3 or not m.unlimited and m.s.cash < m.C.TRAIN:
 		return "Недостаточно средств или достигнут максимум"
 	m.s.training[i] += 1
-	m.s.cash -= m.C.TRAIN
+	m.s.cash -= 0 if m.unlimited else m.C.TRAIN
 	if i == 1:
 		for a in m.s.people:
 			if a.role=="guard" and a.hp>0:
