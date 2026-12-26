@@ -107,6 +107,7 @@ static func perform(m,d,a,j):
 		var b=d.people[j.target]
 		if b.hp>0 and d.arrived(b,a.pos) and m.s.rooms[a.pos].kind in ["clinic","ward","quarantine"] and not m.s.rooms[a.pos].broken:
 			a.working=true
+			if not m.Logistics.use(m,"medical",m.STEP,j): return
 			b.hp=minf(d.maximum(m,b),b.hp+O.HEAL*m.STEP)
 			if d.health(m,b)==4:
 				b.erase("carrier")
@@ -123,6 +124,7 @@ static func perform(m,d,a,j):
 			j.reason="Не хватает средств"
 			return
 		a.working=true
+		if not m.Logistics.use(m,"technical",m.STEP/3,j): return
 		r.effort=r.get("effort",0.0)+m.STEP
 		if r.effort>=O.REPAIR_TIME*maxi(1,r.wear):
 			m.s.cash-=price

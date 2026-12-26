@@ -93,6 +93,9 @@ static func perform(m,d,a,j):
 			return
 		a.working=true
 		var k=j.target
+		if k=="hunger" and not m.Logistics.use(m,"food",m.STEP/K.NEEDS[k][3],j):
+			a.working=false
+			return
 		a.routine=k
 		a[k]=maxf(0,a[k]-m.STEP*100/K.NEEDS[k][3])
 		if a[k]<=0:

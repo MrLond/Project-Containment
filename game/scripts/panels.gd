@@ -465,6 +465,7 @@ func content(key):
 		"card":
 			dossier()
 		"finance":
+			if s.get("v2",false): action("Приоритет сети • "+sim.Logistics.FOCUS[s.priority_power],cycle_power)
 			finance_text = note("",Color.WHITE,18)
 			cutoff_text = note("",GOLD)
 			update_finances()
@@ -595,10 +596,17 @@ func go_to_event():
 	else:
 		open_menu("control")
 
+func cycle_power():
+	sim.s.priority_power=(sim.s.priority_power+1)%sim.Logistics.FOCUS.size()
+	sim.Infra.power(sim)
+	open_menu("finance")
+
 func update_finances():
 	var net = sim.income-sim.expense
 	finance_text.text = "За сутки     %+d $\n\nДоходы    +%s\nФонд и объекты    %s\nИсследования    %s\n\nРасходы    −%s\nЗарплаты    %s\nПомещения и SCP    %s" % [net,money(sim.income),money(sim.income-sim.research),money(sim.research),money(sim.expense),money(sim.wages),money(sim.expense-sim.wages)]
 	cutoff_text.text = (sim.Foundation.dashboard(sim) if sim.s.has("grid") else "")+("\nДо нуля %.1f дн."%maxf(0,-sim.s.cash/net) if net<0 else "\nПоток неотрицательный")
+
+	if sim.s.get("v2",false): finance_text.text+=sim.Logistics.info(sim.s)
 
 func reveal_cell():
 	var pt = (Vector2(chosen)*view.TILE-view.center)*view.zoom+size/2

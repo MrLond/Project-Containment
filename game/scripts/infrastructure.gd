@@ -21,6 +21,8 @@ static func power(m):
 		r.draw=0 if r.has("parent") else maxi(0,watts)
 		demand+=r.draw
 		var rank=0 if r.scp or r.kind=="gate" else 1 if r.kind in ["control","clinic","shelter","lift","ward","quarantine"] else 2 if r.kind in ["lab","post","monitor","response"] else 3
+		if s.get("v2",false) and rank and s.priority_power>0 and r.kind in [[],["clinic","ward","quarantine"],["lab","testlab","server"],["lift"]][s.priority_power]:
+			rank=0
 		buckets[rank].append(r)
 	var supply=main+(reserve if demand>main else 0)
 	var left=supply
@@ -142,6 +144,12 @@ static func perform(m,a,j):
 	if p not in s.projects or s.alert or a.pos!=j.place or a.pos not in m.links:
 		return
 	var order=s.projects[p]
+	if not order.get("issued",false):
+		if not m.Logistics.use(m,"technical",order.get("area",order.cells).size()+1 if order.upgrade else order.cells.size(),order):
+			order.status=order.reason
+			j.reason=order.reason
+			return
+		order.issued=true
 	a.working=true
 	order.work+=m.STEP*(m.HR.performance(m,a) if s.get("v2",false) else 1.0)*(1+0.12*(a.qualification-1)+0.15*int(a.specialty=="Оборудование")+minf(0.25,a.experience/800))
 	if order.work<order.duration:
@@ -175,6 +183,7 @@ static func perform(m,a,j):
 			s.rooms[p].height=order.get("height",1)
 			m.rebuild()
 		s.cash=balance
+	s.built=s.get("built",0)+1
 	m.ops.log_event(m,"Готово • "+m.C.ROOMS[order.kind][0])
 	s.projects.erase(p)
 	m.ops.dirty=true

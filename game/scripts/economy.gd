@@ -30,7 +30,7 @@ func account():
 			continue
 		counts[a.role] += 1
 		if a.hp > 0:
-			if a.working and a.role=="admin":
+			if a.working and a.role=="admin" and not s.get("v2",false):
 				income+=preload("res://data/core.gd").ADMIN
 			if a.working and a.role=="service":
 				expense-=preload("res://data/core.gd").SAVINGS

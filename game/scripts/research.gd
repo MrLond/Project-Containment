@@ -170,6 +170,9 @@ static func plan(m,d):
 	t.reason="" if all_here else "Ожидается прибытие группы"
 	if not all_here or t.elapsed<[0,0,c[5],c[6],c[7],0,1][t.stage]:
 		return
+	if t.stage==2 and not t.get("supplied",false):
+		if not m.Logistics.use(m,"research",1,t): return
+		t.supplied=true
 	var lead=d.people[t.members[0]]
 	var risk=c[9]
 	if s.get("core",false):

@@ -131,7 +131,9 @@ func tick():
 	if roundi(s.time*10)%10 == 0:
 		if s.get("core",false):
 			Roster.vitals(self)
-			if s.get("v2",false): HR.update(self)
+			if s.get("v2",false):
+				HR.update(self)
+				Logistics.tick(self)
 			Infra.power(self)
 			Foundation.orders(self)
 			Containment.check(self)
