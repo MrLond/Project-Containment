@@ -136,6 +136,7 @@ func tick():
 				HR.update(self)
 				Logistics.tick(self)
 				ops.Custody.update(self)
+				Intel.update(self)
 			Infra.power(self)
 			Foundation.orders(self)
 			Containment.check(self)

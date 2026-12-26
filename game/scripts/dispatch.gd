@@ -147,6 +147,7 @@ func tick(m):
 func plan(m):
 	Security.plan(m,self)
 	Services.patients(m,self)
+	if m.s.get("v2",false): m.Intel.detain(m,self)
 	Research.plan(m,self)
 	if m.s.get("core",false):
 		m.Containment.daily(m,self)
@@ -204,7 +205,7 @@ func execute(m,a):
 	var speed=m.C.STAFF[a.role][5]
 	if j.get("convoy",false):
 		speed=O.CONVOY_SPEED
-	if j.type in ["care","patient","rescue","evac","escort"]:
+	if j.type in ["detain","care","patient","rescue","evac","escort"]:
 		speed=O.CONVOY_SPEED
 	m.Work.travel(m,a,speed,true)
 	return true

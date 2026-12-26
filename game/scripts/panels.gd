@@ -429,6 +429,7 @@ func content(key):
 			for i in sim.HR.pool(sim):
 				var candidate=sim.Roster.profile(sim,hiring,s.candidate+i)
 				if s.get("v2",false):
+					note("ISD • "+s.screens.get(candidate.file,"Проверка не проведена"))
 					note("№%d   /   %d лет   /   %s"%[candidate.file,candidate.age,sim.HR.RANKS[candidate.qualification-1]],GOLD)
 				note("%s  •  квалификация %d\n%s\nДопуск %d  /  класс %s  /  смена %d"%[candidate.name,candidate.qualification,candidate.specialty,candidate.clearance,candidate.class_id,candidate.shift+1])
 				action("Нанять  •  "+money(C.STAFF[hiring][3]),func(): done(sim.Roster.hire(sim,hiring,i),"staff"))
@@ -484,6 +485,7 @@ func content(key):
 			if s.has("grid"):
 				note(sim.Foundation.dashboard(sim),GOLD)
 			if s.get("v2",false):
+				note("Известность %.1f   /   постоянная %.1f   •   текущая %.1f"%[sim.Intel.exposure(s),s.permanent,s.temporary])
 				note("Недовольство класса D   %.0f%%"%s.get("unrest",0))
 				if sim.controls: action("Открыть все секторы" if s.locked else "Закрыть все секторы",lock_all)
 			action("Оценка и журнал",open_menu.bind("journal"),GOLD)

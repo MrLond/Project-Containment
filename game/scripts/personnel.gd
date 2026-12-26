@@ -30,6 +30,7 @@ static func update(m):
 		s.candidate+=3
 		s.round=s.time
 		s.screens.clear()
+		s.cohort.clear()
 	if int(s.time)%10 or s.alert: return
 	for role in s.recruit:
 		if m.counts[role]>=s.recruit[role] or s.cash-m.C.STAFF[role][3]<AUTO_FLOOR: continue

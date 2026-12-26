@@ -62,7 +62,7 @@ static func electronic(r):
 
 static func permission(m,a,p,task):
 	var r=m.s.rooms[p]
-	if task in ["repair","project","care","rescue","patient","evac","escort","feeding"]: return true
+	if task in ["detain","repair","project","care","rescue","patient","evac","escort","feeding"]: return true
 	if a.role=="d" and task=="test": return true
 	return a.get("clearance",0)>=r.access and (electronic(r) or r.kind not in m.C.CLASSES+["vault","gate"])
 

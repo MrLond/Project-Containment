@@ -19,6 +19,7 @@ static func hire(m,role,index):
 		return result
 	var a=m.s.people.back()
 	a.merge(profile(m,role,m.s.candidate+index),true)
+	if m.s.get("v2",false): m.Intel.intake(m,a)
 	m.s.candidate+=3
 	a.pos=Vector2i.ZERO
 	a.next=a.pos
