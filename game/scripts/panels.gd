@@ -11,7 +11,7 @@ var hiring=""
 var moving_plan=null
 var floors=1
 var span=1
-const TITLES = {"surface":"Поверхность","market":"Внешние предложения","options":"Отображение","orders":"Распоряжения","hire":"Кандидаты","person":"Сотрудник","research":"Исследования","journal":"Сводка","dept":"Сектор","build":"Стройка","modules":"Модули","staff":"Персонал","scp":"Архив SCP","finance":"Финансы","control":"Управление","system":"Дирекция","start":"УЗЕЛ 07   /   Архив","new":"Новая партия","room":"Модуль","place":"Установка","remove":"Снос","end":"Связь потеряна","card":"Досье объекта","dev":"Отладка","credits":"Источники"}
+const TITLES = {"duty":"Личный состав","surface":"Поверхность","market":"Внешние предложения","options":"Отображение","orders":"Распоряжения","hire":"Кандидаты","person":"Сотрудник","research":"Исследования","journal":"Сводка","dept":"Сектор","build":"Стройка","modules":"Модули","staff":"Персонал","scp":"Архив SCP","finance":"Финансы","control":"Управление","system":"Дирекция","start":"УЗЕЛ 07   /   Архив","new":"Новая партия","room":"Модуль","place":"Установка","remove":"Снос","end":"Связь потеряна","card":"Досье объекта","dev":"Отладка","credits":"Источники"}
 var sim = preload("res://scripts/sim.gd").new()
 var view = preload("res://scripts/view.gd").new()
 var hud := Control.new()
@@ -92,6 +92,9 @@ func open_menu(key):
 		panel.get_parent().remove_child(panel)
 		panel.queue_free()
 	panel = null
+	if key in ["place","modules","build"] and view.cutaway:
+		view.cutaway.queue_free()
+		view.cutaway=null
 	view.building = page in ["build","modules","place"]
 	view.ghost = mode if page == "place" else ""
 	view.preview_span=1
@@ -152,13 +155,13 @@ func select_cell(cell):
 func frame_site():
 	view.follow=0
 	view.zoom=clampf(view.size.x/(6.7*view.TILE.x),1.85,3.0)
-	view.center=Vector2(0,-26)
+	view.center=Vector2(0,10 if sim.s.get("v2",false) else -26)
 	view.clamp_camera()
 
 func start(fresh):
 	var state = Save.continue_game() if not fresh else null
 	if fresh:
-		if testing: sim.start_site()
+		if testing and not sim.s.get("v2",false): sim.start_site()
 		else: sim.start_foundation()
 	elif state != null:
 		sim.restore(state)
@@ -228,7 +231,7 @@ func live_text():
 			var info=Inspect.agent(sim,person_id)
 			var a=sim.ops.people.get(person_id)
 			if not a or a.hp<=0: return "Сотрудник выбыл"
-			var summary=sim.ops.O.HEALTH[sim.ops.health(sim,a)]+"   /   "+(info.get_slice("\n\n",1) if "\n\n" in info else info)
+			var summary=sim.ops.Medicine.state(sim,a)+"   /   "+(info.get_slice("\n\n",1) if "\n\n" in info else info)
 			for id in a.get("expertise",{}):
 				summary+="\nSCP-%s  •  опытов %d"%[id,a.expertise[id]]
 			return summary
@@ -345,6 +348,8 @@ func content(key):
 		"build":
 			if s.has("grid"):
 				note(sim.Foundation.dashboard(sim),GOLD)
+			if s.get("v2",false) and not s.stats.acquired:
+				note("Для первого исследования постройте хранилище, лабораторию и офис RSC. Нужен исследователь с допуском 4. Примите SCP-500 в распоряжениях.",ICE,15)
 			if s.get("v2",false): action("Поверхность",open_menu.bind("surface"))
 			var plans=s.get("plans",{})
 			if plans:
@@ -392,6 +397,10 @@ func content(key):
 				note("Поставьте шлюз на границе. Камеры и коридоры одного класса образуют общую зону.")
 		"place":
 			var r = C.ROOMS[mode]
+			if s.get("v2",false) and mode=="safe":
+				r=r.duplicate()
+				r[0]="Камера содержания"
+				r[4]="Оснащение по проекту SCP"
 			var error = sim.Infra.validate(sim,chosen,mode,span,floors,s.get("v2",false),moving_plan) if s.get("core",false) else sim.check(chosen,mode)
 			if s.get("core",false) and mode not in ["gate","lift","stairs","hall","safe_hall","euclid_hall","keter_hall"]:
 				var sizes=row()
@@ -404,6 +413,7 @@ func content(key):
 				for n in (0 if s.get("v2",false) else 3):
 					var pick=button(sizes,["Мал.","Сред.","Бол."][n],func(): span=n+1; open_menu("place"),GOLD if n+1==span else ICE)
 					pick.disabled=s.science<sim.K.EXPAND[n]
+				if s.get("v2",false) and not error and not sim.unlimited and s.cash<r[1]*span*floors: note("Средств хватит только на чертёж",RED)
 				if not s.get("v2",false): note("Размер %d   •   наука %d   /   пороги 5 и 15"%[span,s.science])
 			view.preview_height=floors
 			view.preview_span=span
@@ -437,6 +447,7 @@ func content(key):
 				action("Нанять  •  "+money(C.STAFF[hiring][3]),func(): done(sim.Roster.hire(sim,hiring,i),"staff"))
 			action("Назад",open_menu.bind("staff"))
 		"staff":
+			if s.get("v2",false): action("Личный состав и задачи",open_menu.bind("duty"))
 			if s.get("v2",false): note("Койки  %d / %d"%[s.residents,s.beds],RED if s.beds<s.residents else GOLD)
 			for role in C.STAFF:
 				if role!="mtf":
@@ -471,6 +482,11 @@ func content(key):
 				note(data[2])
 				if k in s.surface: note(data[0]+" • готово",GOLD)
 				else: action(data[0]+"   "+money(data[1]),func(): done(sim.Perimeter.buy(sim,k),"surface"))
+		"duty":
+			for a in s.people:
+				var duty=s.tasks.get(a.id,{})
+				action("№%d   %s   /   %s"%[a.id,a.name,C.STAFF[a.role][0]],inspect_person.bind(a.id))
+				note(duty.get("label","Патруль" if a.role=="guard" else "Дежурство")+"  "+duty.get("reason",""))
 		"market":
 			note("MC&D   /   "+("торги до %d с"%s.market if s.market>s.time else "следующее окно через %d с"%(sim.Relations.PERIOD-int(s.time)%sim.Relations.PERIOD)),GOLD)
 			for id in C.OBJECTS:
@@ -556,7 +572,7 @@ func room_info():
 	view.preview = chosen
 	view.valid = true
 	reveal_cell()
-	note("%s   /   №%d    ур. %d" % [d[0],r.id,r.level],GOLD,19)
+	note("%s   /   №%d    ур. %d" % ["Камера" if sim.s.get("v2",false) and r.kind=="safe" else d[0],r.id,r.level],GOLD,19)
 	if sim.s.get("v2",false): note(sim.Site.TITLES.get(r.kind,"Инфраструктура"),ICE,14)
 	note(d[4])
 	if r.get("width",1)>1 or r.get("height",1)>1: note("Габариты %d × %d"%[r.width,r.height])
@@ -663,10 +679,15 @@ func update_finances():
 	if sim.s.get("v2",false): finance_text.text+=sim.Logistics.info(sim.s)
 
 func reveal_cell():
-	var pt = (Vector2(chosen)*view.TILE-view.center)*view.zoom+size/2
+	var point=Vector2(chosen)*view.TILE
+	var wide=page=="place" and (span>1 or floors>1)
+	if wide:
+		point+=Vector2((span-1)*(-1 if chosen.x<0 else 1),1-floors)*view.TILE*0.5
+		view.zoom=minf(view.zoom,minf((panel.position.x-48)/(view.TILE.x*span),(size.y-170)/(view.TILE.y*floors)))
+	var pt = (point-view.center)*view.zoom+size/2
 	var margin = view.TILE*view.zoom*0.5
-	if pt.x+margin.x > panel.position.x or pt.x < margin.x or pt.y<80+margin.y or pt.y>size.y-80-margin.y:
-		view.center = Vector2(chosen)*view.TILE+Vector2((size.x-panel.position.x)*0.5/view.zoom,0)
+	if wide or pt.x+margin.x>panel.position.x or pt.x<margin.x or pt.y<80+margin.y or pt.y>size.y-80-margin.y:
+		view.center=point+Vector2((size.x-panel.position.x)*0.5/view.zoom,0)
 		view.clamp_camera(false)
 
 func dev_money():
@@ -751,7 +772,7 @@ func dossier():
 	note("ИНСТРУКЦИЯ ДИРЕКТОРУ",oxblood,14)
 	if not hidden:
 		note(record[3],INK,16)
-	note("Фонд +$%d    /    камера −$%d за сутки"%[data[3],C.ROOMS[data[0]][2]],INK,15)
+	note("Фонд +$%d    /    камера −$%d за сутки"%[data[3],C.ROOMS[sim.Site.DESIGN[subject][1] if sim.s.get("v2",false) else data[0]][2]],INK,15)
 	if subject in sim.s.events:
 		note("НАРУШЕНИЕ СОДЕРЖАНИЯ",oxblood)
 	elif subject in sim.s.stolen:
@@ -800,6 +821,10 @@ func identity():
 	line.add_child(names)
 	label(names,"№ %03d   /   %s"%[a.id,a.get("name","—")],GOLD,16)
 	label(names,C.STAFF[a.role][0],ICE,15)
+	if sim.s.get("v2",false):
+		if a.role in sim.Site.DEPT: note("%s • %s"%[sim.Site.DEPT[a.role][0],sim.Site.DEPT[a.role][1]])
+		note("%s   /   смена %d   /   %d лет"%[sim.HR.RANKS[a.qualification-1],a.shift+1,a.age])
+		if a.role in ["rapid","guard"]: note("Экипировка • уровень %d"%a.get("gear",0))
 	label(names,"Класс %s    Допуск %d"%[a.get("class_id","—"),a.get("clearance",0)],ICE,14)
 	var actions=row()
 	button(actions,"К сотруднику",look_at_agent.bind(false))

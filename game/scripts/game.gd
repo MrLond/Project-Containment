@@ -1,6 +1,7 @@
 extends "res://scripts/panels.gd"
 
 var power_label: Label
+var site_label: Label
 var trust_label: Label
 var clock_label: Label
 var money_label: Label
@@ -70,6 +71,8 @@ func layout():
 	power_label.tooltip_text="Потребление / доступная мощность"
 	trust_label=label(top,"",ICE,15,true)
 	trust_label.tooltip_text="Доверие руководства Фонда"
+	site_label=label(top,"",ICE,14,true)
+	site_label.tooltip_text="Известность • сотрудники / койки"
 	var options_button=button(top,"",open_menu.bind("options"),ICE,false)
 	options_button.icon=view.art.glyph("layers")
 	options_button.tooltip_text="Слои (L) · Вспышки · Графика · Скрыть (H)"
@@ -162,6 +165,8 @@ func refresh():
 	var available=grid.get("main",0)+(grid.get("reserve",0) if grid.get("backup",false) else 0)
 	power_label.text="ϟ %d/%d кВт"%[grid.get("load",0),available]
 	power_label.modulate=RED if grid.get("used",0)<grid.get("load",0) else ICE
+	site_label.visible=s.get("v2",false) and not touch_ui() and size.x>=1200
+	if site_label.visible: site_label.text="◉ %.0f   •   %d/%d"%[sim.Intel.exposure(s),s.residents,s.beds]
 	trust_label.text="◆ %d / 100"%s.get("trust",0)
 	trust_label.modulate=RED if s.get("trust",70)<30 else Color("94d7bf")
 	clock_label.text = (" Д%02d  ·  %02d:%02d" if touch_ui() else "   ДЕНЬ %02d    /    %02d:%02d") % [sim.day(),int(sim.s.time*24/60)%24,int(sim.s.time*24)%60]

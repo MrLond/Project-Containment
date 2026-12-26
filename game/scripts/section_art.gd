@@ -46,7 +46,7 @@ func terminal(x,y,z):
 	for i in 4:
 		part(x+0.12+i*0.08,y-0.07,z+0.1,0.05,0.1+i%3*0.08,0.01,"8db8ca")
 
-func bay(node,r):
+func bay(node,r,stairs_up):
 	parent=node
 	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var k=r.kind
@@ -79,10 +79,13 @@ func bay(node,r):
 		part(2+i*0.13,h-1.07,-0.64,0.07,0.18,0.03,"4f5759")
 	part(0,h-0.87,-2.9,3,0.15,0.42,"efffff")
 	if k=="stairs":
-		for i in 19:
+		if not stairs_up:
+			part(0,0.45,-2.6,6.7,0.06,0.06,HAZARD)
+			for i in 7: part(i-3,0.23,-2.6,0.046,0.46,0.047,STEEL)
+		for i in (19 if stairs_up else 0):
 			part(-3.22+i*0.355,i*0.235,-1.8,0.38,0.12,1.8,"9a9e9a")
 			if i%3==0: part(-3.22+i*0.355,i*0.235+0.4,-0.9,0.05,0.8,0.06,HAZARD)
-		part(0,2.93,-0.9,7.85,0.074,0.08,HAZARD,0,-0.585)
+		if stairs_up: part(0,2.93,-0.9,7.85,0.074,0.08,HAZARD,0,-0.585)
 	elif k=="lift":
 		for x in [-1.7,1.7]:
 			part(x,1.8,-1.4,0.25,4.4,1.5,"a2afb5")

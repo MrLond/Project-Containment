@@ -37,11 +37,11 @@ func box(node,size,at,color):
 	node.add_child(b)
 	return b
 
-func create(p,r):
+func create(p,r,stairs_up):
 	var node=Node3D.new()
 	add_child(node)
 	node.position=Vector3(p.x*8,-p.y*4.4-26.0/UNIT,0)
-	art.bay(node,r)
+	art.bay(node,r,stairs_up)
 	var lamp=OmniLight3D.new()
 	lamp.position=Vector3(0,2.88,-2.74)
 	lamp.omni_range=5
@@ -50,7 +50,7 @@ func create(p,r):
 	door.visible=r.kind not in ["lift","stairs","hall"]
 	box(door,Vector3(0.94,0.41,0.08),Vector3(0,0.48,0.07),"223440")
 	box(door,Vector3(0.06,2.4,0.04),Vector3(0.61,0,0.07),"cec792")
-	return {"node":node,"lamp":lamp,"door":door,"tag":[r.id,r.kind,r.scp,r.level,r.get("height",1)]}
+	return {"stairs":stairs_up,"node":node,"lamp":lamp,"door":door,"tag":[r.id,r.kind,r.scp,r.level,r.get("height",1)]}
 
 func ride(motion):
 	for p in cars.keys():
@@ -93,7 +93,11 @@ func _process(_delta):
 		if dx>9 or dy>6:
 			if p in bays: bays[p].node.visible=false
 			continue
-		if p not in bays: bays[p]=create(p,r)
+		var stairs_up=r.kind=="stairs" and s.rooms.get(p+Vector2i.UP,{}).get("kind")=="stairs"
+		if p in bays and bays[p].stairs!=stairs_up:
+			bays[p].node.queue_free()
+			bays.erase(p)
+		if p not in bays: bays[p]=create(p,r,stairs_up)
 		var bay=bays[p]
 		bay.node.visible=true
 		var alarm=s.alert or p.y in s.get("hot",{}) or r.broken

@@ -162,6 +162,7 @@ func halo(p,base):
 func plaque(base,r,id):
 	var title = "SCP-"+id if id else sim.C.ROOMS[r.kind][0].to_upper()
 	var location=base+Vector2(0,75)
+	if r.kind=="safe" and sim.s.get("v2",false) and not id: title="КАМЕРА"
 	var ink=art.accent(sim.sector(r.kind))
 	if lens>=0.95 and sim.s.get("core",false) or lens>=1.55:
 		var tag=("%03d   "%r.id if lens>=2.6 else "")+title

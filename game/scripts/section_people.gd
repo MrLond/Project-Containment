@@ -1,5 +1,5 @@
 extends RefCounted
-const COATS={"science":"e3e9e9","engineer":"c68b3d","doctor":"60b7b1","guard":"364a5b","rapid":"283744","raid":"6b7149","d":"d57532","keeper":"84978d","service":"7394aa","admin":"484757","mtf":"282f31"}
+const COATS={"isd":"424050","raisa":"756763","science":"e3e9e9","engineer":"c68b3d","doctor":"60b7b1","guard":"364a5b","rapid":"283744","raid":"6b7149","d":"d57532","keeper":"84978d","service":"7394aa","admin":"484757","mtf":"282f31"}
 var frames={}
 
 func pose(a,p,t,alpha,dz):
