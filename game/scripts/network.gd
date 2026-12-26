@@ -1,5 +1,9 @@
 extends RefCounted
 
+const Permits=preload("res://scripts/permits.gd")
+const Discovery=preload("res://scripts/discovery.gd")
+const Transfers=preload("res://scripts/transfers.gd")
+const Ledger=preload("res://scripts/ledger.gd")
 const Rules=preload("res://data/alpha.gd")
 const People=preload("res://scripts/people.gd")
 const Campaign=preload("res://scripts/campaign.gd")

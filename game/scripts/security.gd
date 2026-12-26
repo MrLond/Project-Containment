@@ -90,6 +90,10 @@ static func loss(m,a,cause):
 	s.audit[cause]=s.audit.get(cause,0)+1
 	if a.role=="d" and cause!="Эксперимент":
 		s.violations+=1
+		if s.get("alpha",false):
+			s.ethics=mini(3,s.ethics+1)
+			s.review=s.time+m.Rules.REVIEW
+			m.ops.log_event(m,"EC • потери D • "+cause+" • пересмотр через 90 с")
 		if s.get("v2",false): s.unrest=minf(100,s.get("unrest",0)+14)
 	m.ops.log_event(m,"Погиб №%d • "%a.id+cause)
 

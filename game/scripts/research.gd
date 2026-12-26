@@ -5,6 +5,7 @@ const ROLES=["science","guard","d"]
 static func close(m,d,success,reason):
 	var s=m.s
 	var t=s.study
+	if s.get("alpha",false): s.requests.erase(t.id)
 	var value=O.PROTOCOLS[t.id][8] if success else 0
 	for p in [t.site,t.home,t.lab,t.gear,t.get("extra",t.lab)]:
 		d.used.erase("study"+str(p))
@@ -59,6 +60,7 @@ static func eligible(m,d,p):
 static func start(m,d,id):
 	var s=m.s
 	var c=O.PROTOCOLS[id]
+	if s.get("alpha",false) and (id in s.shipments or s.priorities.get(id,2)==0): return "Приостановлено"
 	if s.get("knowledge",{}).get(id,0)>=2:
 		return "Исследования завершены"
 	if id in s.get("sales",{}): return "Передача объекта"
@@ -89,6 +91,13 @@ static func start(m,d,id):
 		for n in c[i]:
 			var clearance=m.K.CLEAR[id] if i==0 and s.get("core",false) else 0
 			var a=d.pick(m,ROLES[i],dest,members,clearance)
+			if s.get("alpha",false) and i==0:
+				a=null
+				var req=s.requests.get(id,{})
+				for b in d.free.get("science",[]):
+					if b.id in members or b.id in d.jobs or b.qualification<m.Rules.RIGHTS[id][4] or d.health(m,b)<4 or not d.reachable(m,b.pos,dest): continue
+					if req and b.id not in req.members: continue
+					if not a or a.clearance<b.clearance: a=b
 			if not a:
 				return "Нет свободных • "+m.C.STAFF[ROLES[i]][0]+(" • допуск %d"%clearance if clearance else "")
 			if not eligible(m,d,a.home) or not d.reachable(m,a.pos,a.home):
@@ -105,8 +114,17 @@ static func start(m,d,id):
 		if not medic:
 			return "Нужен врач для контроля"
 		members.append(medic.id)
+	var porter=members[0]
+	if s.get("alpha",false):
+		if portable:
+			var cnt=d.pick(m,"keeper",p,members,m.Rules.RIGHTS[id][0])
+			if not cnt: return "Нужен курьер CNT"
+			porter=cnt.id
+			members.append(porter)
+		var issue=m.Permits.check(m,d,id,members)
+		if issue: return issue
 	s.study={"id":id,"home":p,"site":dest,"lab":facilities.lab,"gear":facilities[c[3]],"members":members,"guard":escort,"subject":subject,"stage":0,"elapsed":0.0,"reason":"","wounded":false}
-	if portable: s.study.porter=members[0]
+	if portable: s.study.porter=porter
 	if "testlab" in facilities:
 		s.study.extra=facilities.testlab
 	s.priority=""
@@ -137,7 +155,7 @@ static func recover(m,d,t):
 			t.porter=0
 		return
 	if not a:
-		a=d.pick(m,"science",t.parcel,[],m.K.CLEAR[t.id])
+		a=d.pick(m,"keeper",t.parcel,[],m.Rules.RIGHTS[t.id][0]) if s.get("alpha",false) else d.pick(m,"science",t.parcel,[],m.K.CLEAR[t.id])
 		if not a:
 			t.reason="Нужен свободный курьер с допуском"
 			return
@@ -162,12 +180,14 @@ static func plan(m,d):
 	var s=m.s
 	if not s.study and s.time>=s.retry and not s.alert:
 		var ids=[s.priority] if s.priority else []
-		if not ids and s.auto:
+		if s.auto and (not ids or s.get("alpha",false)):
 			for p in m.chambers:
 				var id=s.rooms[p].scp
-				if id in O.PROTOCOLS and s.get("knowledge",{}).get(id,0)<2:
+				if id not in ids and id in O.PROTOCOLS and s.get("knowledge",{}).get(id,0)<2:
 					ids.append(id)
 			ids.sort_custom(func(a,b):return s.points.get(a,0)<s.points.get(b,0))
+			if s.get("alpha",false):
+				ids.sort_custom(func(a,b):return s.priorities.get(a,2)>s.priorities.get(b,2))
 		s.delay="Нет заявки"
 		for id in ids:
 			s.delay=start(m,d,id)
@@ -184,7 +204,7 @@ static func plan(m,d):
 		recover(m,d,t)
 		return
 	var c=O.PROTOCOLS[t.id]
-	if s.alert or t.id in s.events or t.id in s.stolen:
+	if s.alert or s.get("priorities",{}).get(t.id,2)==0 or t.id in s.events or t.id in s.stolen:
 		close(m,d,false,"Прервано • тревога или ЧС")
 		return
 	for p in [t.site,t.home,t.lab,t.gear,t.get("extra",t.lab)]:
@@ -247,6 +267,8 @@ static func plan(m,d):
 	if s.get("core",false):
 		risk*=0.75 if lead.specialty=="Снижение риска" else 1.0
 		risk*=clampf((1+lead.fatigue/150+lead.stress/200)/(lead.qualification+lead.expertise.get(t.id,0)),0.25,2)
+	if s.get("alpha",false):
+		risk*=clampf(1.5-lead.discipline/100.0+m.Rules.TRAIT_GAIN*(int("Безрассудство" in lead.traits)-int("Осторожность" in lead.traits)),0.4,1.6)
 	if t.stage==4 and m.rng.randf()<risk:
 		var victim=d.people[t.subject if t.subject else t.members[0]]
 		var damage=victim.hp if victim.role=="d" and m.rng.randf()<O.SEVERE_RISK else O.DAMAGE

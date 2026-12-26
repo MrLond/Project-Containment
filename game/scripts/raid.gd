@@ -34,7 +34,7 @@ static func launch(m):
 	return ""
 
 static func on_site(s,id):
-	return not (s.get("study",{}).get("carrying",false) and s.study.id==id)
+	return id not in s.get("shipments",{}) and not (s.get("study",{}).get("carrying",false) and s.study.id==id)
 
 static func choose(m,pos):
 	var best = m.NONE
@@ -106,7 +106,7 @@ static func tick(m):
 					s.escaped = true
 					s.loss += 24.0
 					if s.get("core",false):
-						s.trust=maxi(0,s.trust-m.K.TRUST_COST.theft)
+						m.Ledger.trust(m,-m.K.TRUST_COST.theft,"Похищение")
 						m.Foundation.issue(m)
 					Inc.log_event(m,"Похищен SCP-"+a.loot)
 				s.raiders.remove_at(i)

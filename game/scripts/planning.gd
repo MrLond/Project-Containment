@@ -52,7 +52,7 @@ static func change(m,p,op):
 			price=SHIELD_COST
 	if not m.unlimited and price>s.cash: return "Не хватает средств"
 	if m.unlimited: price=0
-	s.cash-=price
+	m.Ledger.post(m,-price,"Модернизация",p)
 	s.projects[p]={"kind":r.kind,"upgrade":true,"op":op,"cells":[p],"area":area,"price":price,"work":0.0,"duration":m.K.BUILD_TIME*maxi(1,area.size()),"status":"Ожидание инженера"}
 	m.ops.dirty=true
 	return ""

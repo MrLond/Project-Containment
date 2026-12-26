@@ -70,6 +70,7 @@ func upgrade(p) -> String:
 
 func demolish(p) -> String:
 	if p not in s.rooms: return "Выберите основание"
+	if s.get("shipments",{}).values().any(func(j):return j.home==p or j.pos==p): return "Модуль занят поставкой"
 	if p==s.get("study",{}).get("parcel"): return "Дождитесь возврата предмета"
 	for b in s.get("bodies",{}).values():
 		if b.pos==p: return "Дождитесь вывоза погибших"
@@ -115,7 +116,7 @@ func demolish(p) -> String:
 			a.next = a.pos
 			a.goal = a.home
 			a.progress = 0.0
-	s.cash += C.ROOMS[r.kind][1]*C.REFUND
+	Ledger.post(self,C.ROOMS[r.kind][1]*C.REFUND,"Снос",p)
 	if r.has("parent"):
 		var root=s.rooms[r.parent]
 		root.width-=1

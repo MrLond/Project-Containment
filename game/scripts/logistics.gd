@@ -42,7 +42,7 @@ static func tick(m):
 		if s.paper>=8:
 			s.filed+=1
 			s.paper=0.0
-			s.cash+=REPORT
+			m.Ledger.post(m,REPORT,"Отчёт AD",s.filed)
 			m.ops.log_event(m,"AD • принят отчёт +$%d"%REPORT)
 	if s.get("alpha",false):
 		var filters={}
@@ -77,7 +77,7 @@ static func tick(m):
 			var price=units*PRICES[key]
 			if price>s.cash and not m.unlimited: continue
 			if not m.unlimited:
-				s.cash-=price
+				m.Ledger.post(m,-price,"Запасы",key)
 				s.purchases+=price
 			s.freight[key]={"units":float(units),"due":s.time+DELAY*(0.5 if "loading" in s.get("surface",{}) else 1.0)}
 

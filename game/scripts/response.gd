@@ -4,7 +4,7 @@ const Inc = preload("res://scripts/incidents.gd")
 
 static func command(m,key,zone=0):
 	var s = m.s
-	if not m.controls and not (key=="alert" and s.alert):
+	if not m.controls and not (key=="alert" and (s.alert or s.get("alpha",false))):
 		return "Нет центра управления"
 	m.ops.dirty=true
 	if s.get("core",false) and key in ["breach","raid"]:
@@ -41,7 +41,7 @@ static func command(m,key,zone=0):
 				return "Отряд уже направлен"
 			if not m.unlimited and s.cash < m.C.CALL:
 				return "Недостаточно средств"
-			s.cash -= 0 if m.unlimited else m.C.CALL
+			m.Ledger.post(m,0 if m.unlimited else -m.C.CALL,"Вызов МОГ")
 			s.eta = 5.0 if "pad" in s.get("surface",{}) else 10.0
 		_:
 			return "Неизвестная команда"
@@ -69,7 +69,7 @@ static func train(m,i):
 	if m.s.training[i]>=3 or not m.unlimited and m.s.cash < m.C.TRAIN:
 		return "Недостаточно средств или достигнут максимум"
 	m.s.training[i] += 1
-	m.s.cash -= 0 if m.unlimited else m.C.TRAIN
+	m.Ledger.post(m,0 if m.unlimited else -m.C.TRAIN,"Подготовка")
 	if i == 1:
 		for a in m.s.people:
 			if a.role=="guard" and a.hp>0:

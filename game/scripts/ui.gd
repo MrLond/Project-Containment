@@ -42,7 +42,7 @@ func label(parent, caption: String, tint = Color.WHITE, font_size = 17, fill = f
 func button(parent, caption: String, action: Callable, accent = ICE, fill = true) -> Button:
 	var btn := Button.new()
 	btn.text = tr(caption)
-	btn.custom_minimum_size = Vector2(54,52) if touch_ui() else Vector2(42,36)
+	btn.custom_minimum_size = Vector2(54,52) if touch_ui() else Vector2(52,52)
 	btn.add_theme_font_size_override("font_size",16 if touch_ui() else 15)
 	btn.add_theme_color_override("font_color",accent)
 	btn.add_theme_color_override("font_hover_color",Color("fff9e6"))

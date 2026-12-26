@@ -144,7 +144,8 @@ func tick():
 				if int(s.time)%3==0: sample_wait()
 				Relations.update(self)
 			Infra.power(self)
-			Foundation.orders(self)
+			if s.get("alpha",false): Transfers.review(self)
+			else: Foundation.orders(self)
 			Containment.check(self)
 		account()
 		Response.upkeep(self)
@@ -171,7 +172,9 @@ func tick():
 			Work.duty(self,a)
 	lifts.tick(self)
 	if s.get("v2",false): ops.Medicine.tick(self,ops)
-	if not unlimited:
+	if s.get("alpha",false):
+		if roundi(s.time*10)%10==0: Ledger.settle(self)
+	elif not unlimited:
 		s.cash += (income-expense)*STEP/DAY
 	s.stats.peak = maxf(s.stats.peak,s.cash)
 	Session.tick(self)

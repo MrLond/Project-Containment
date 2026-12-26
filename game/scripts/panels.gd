@@ -14,7 +14,8 @@ var hiring=""
 var moving_plan=null
 var floors=1
 var span=1
-const TITLES = {"duty":"Личный состав","surface":"Поверхность","market":"Внешние предложения","options":"Отображение","orders":"Распоряжения","hire":"Кандидаты","person":"Сотрудник","research":"Исследования","journal":"Сводка","dept":"Сектор","build":"Стройка","modules":"Модули","staff":"Персонал","scp":"Архив SCP","finance":"Финансы","control":"Управление","system":"Дирекция","start":"УЗЕЛ 07   /   Архив","new":"Новая партия","room":"Модуль","place":"Установка","remove":"Снос","end":"Связь потеряна","card":"Досье объекта","dev":"Отладка","credits":"Источники"}
+const Terminal=preload("res://scripts/terminal.gd")
+const TITLES = {"director":"Терминал директора","duty":"Личный состав","surface":"Поверхность","market":"Внешние предложения","options":"Отображение","orders":"Распоряжения","hire":"Кандидаты","person":"Сотрудник","research":"Исследования","journal":"Сводка","dept":"Сектор","build":"Стройка","modules":"Модули","staff":"Персонал","scp":"Архив SCP","finance":"Финансы","control":"Управление","system":"Дирекция","start":"УЗЕЛ 07   /   Архив","new":"Новая партия","room":"Модуль","place":"Установка","remove":"Снос","end":"Связь потеряна","card":"Досье объекта","dev":"Отладка","credits":"Источники"}
 var sim = preload("res://scripts/sim.gd").new()
 var view = preload("res://scripts/view.gd").new()
 var hud := Control.new()
@@ -277,6 +278,9 @@ func refresh_alarms():
 func content(key):
 	alarm_buttons.clear()
 	var s = sim.s
+	if s.get("alpha",false) and key in ["research","orders","director"]:
+		Terminal.draw(self,key)
+		return
 	match key:
 		"options": options()
 		"person": identity()
@@ -454,20 +458,25 @@ func content(key):
 			if s.get("v2",false):
 				var auto=s.recruit.get(hiring,0)
 				action("Автонаём   •   "+("до %d"%auto if auto else "выкл."),func(): cycle_recruit(hiring,auto))
-				note("Junior и выше • остаток от $%d"%sim.HR.AUTO_FLOOR)
+				if s.get("alpha",false):
+					action("Мин. ранг • "+sim.HR.RANKS[s.min_rank-1],func(): s.min_rank=1+s.min_rank%4;open_menu("hire"))
+					action("Резерв $%d"%s.recruit_floor,func(): s.recruit_floor=(s.recruit_floor+4000)%24000;open_menu("hire"))
+				else: note("Junior и выше • остаток от $%d"%sim.HR.AUTO_FLOOR)
 			for i in sim.HR.pool(sim):
 				var candidate=sim.Roster.profile(sim,hiring,s.candidate+i)
 				if s.get("v2",false):
+					if s.get("alpha",false): note("Оклад $%d • %s"%[roundi(C.STAFF[hiring][2]*(1+0.12*(candidate.qualification-1)))," · ".join(candidate.traits)])
 					note("ISD • "+s.screens.get(candidate.file,"Проверка не проведена"))
 					note("№%d   /   %d лет   /   %s"%[candidate.file,candidate.age,sim.HR.RANKS[candidate.qualification-1]],GOLD)
 				note("%s  •  квалификация %d\n%s\nДопуск %d  /  класс %s  /  смена %d"%[candidate.name,candidate.qualification,candidate.specialty,candidate.clearance,candidate.class_id,candidate.shift+1])
 				action("Нанять  •  "+money(C.STAFF[hiring][3]),func(): done(sim.Roster.hire(sim,hiring,i),"staff"))
 			action("Назад",open_menu.bind("staff"))
 		"staff":
+			if s.get("alpha",false): Terminal.draw(self,key)
 			if s.get("v2",false): action("Личный состав и задачи",open_menu.bind("duty"))
 			if s.get("v2",false): note("Койки  %d / %d"%[s.residents,s.beds],RED if s.beds<s.residents else GOLD)
 			for role in C.STAFF:
-				if role!="mtf":
+				if role!="mtf" and not (s.get("alpha",false) and role=="d"):
 					staff_line(role)
 			note("Подготовка охраны   /   "+money(C.TRAIN),GOLD)
 			for i in 3:
@@ -538,6 +547,7 @@ func content(key):
 			finance_text = note("",Color.WHITE,18)
 			cutoff_text = note("",GOLD)
 			update_finances()
+			if s.get("alpha",false): Terminal.draw(self,key)
 		"control":
 			if s.get("alpha",false): note(sim.Campaign.readiness(sim))
 			if s.has("grid"):

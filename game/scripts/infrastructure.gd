@@ -105,14 +105,14 @@ static func queue(m,p,kind,width=1,upgrade=false,height=1):
 		return "Не хватает средств"
 	if not m.counts.get("engineer",0):
 		return "Нужен инженер"
-	s.cash-=price
+	m.Ledger.post(m,-price,"Оснащение" if upgrade else "Стройка",p)
 	s.projects[p]={"kind":kind,"cells":footprint(p,width),"height":height,"area":volume(p,width,height),"upgrade":upgrade,"price":price,"work":0.0,"duration":K.BUILD_TIME*width*height,"status":"Ожидание инженера"}
 	m.ops.dirty=true
 	return ""
 
 static func cancel(m,p):
 	if p in m.s.projects:
-		m.s.cash+=m.s.projects[p].price
+		m.Ledger.post(m,m.s.projects[p].price,"Отмена",p)
 		m.s.projects.erase(p)
 		m.ops.dirty=true
 

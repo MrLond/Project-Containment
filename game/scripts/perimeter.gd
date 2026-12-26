@@ -12,7 +12,7 @@ static func buy(m,key):
 	var fee=UPGRADES[key][1]
 	if not m.unlimited and fee>m.s.cash: return "Недостаточно средств"
 	m.s.surface[key]=true
-	if not m.unlimited: m.s.cash-=fee
+	if not m.unlimited: m.Ledger.post(m,-fee,"Поверхность",key)
 	m.ops.log_event(m,"Поверхность • "+UPGRADES[key][0])
 	return ""
 

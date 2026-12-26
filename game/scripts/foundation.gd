@@ -49,12 +49,20 @@ static func findings(m,id):
 
 static func complete(m,d,t,value):
 	var s=m.s
-	s.science+=value
-	s.cash+=K.BONUS
+	if s.get("alpha",false):
+		var fact=m.Discovery.FACTS[t.id][s.knowledge.get(t.id,0)]
+		if fact not in s.facts: s.facts[fact]={"source":t.id,"time":s.time}
+		m.Ledger.post(m,K.BONUS,"Результат",fact)
+	else:
+		s.science+=value
+		s.cash+=K.BONUS
 	s.knowledge[t.id]=s.knowledge.get(t.id,0)+1
 	for uid in t.members:
 		if uid in d.people:
 			var a=d.people[uid]
+			if s.get("alpha",false):
+				m.People.award(m,a,18,"Опыт")
+				m.People.register(s,a,"Исследование SCP-"+t.id)
 			a.expertise[t.id]=a.expertise.get(t.id,0)+1
 	d.log_event(m,"Открыто • "+FINDINGS[t.id][s.knowledge[t.id]-1])
 
@@ -67,35 +75,41 @@ static func review(m):
 		ruined+=int(r.wear==3)
 		damaged+=int(r.broken)
 		held+=int(r.scp!="" and not r.get("fault","") and r.scp not in s.events and r.scp not in s.stolen)
-	if ruined==m.cells.size():
+	if ruined==m.cells.size() and not s.get("alpha",false):
 		s.end="Комплекс уничтожен"
 	if int(s.time)%60==0:
 		if held>0 and not s.events and not damaged and not s.alert:
-			s.trust=mini(100,s.trust+1)
+			m.Ledger.trust(m,1,"Штатное содержание")
 		if not m.unlimited and s.debt>=60:
-			s.trust-=6
+			m.Ledger.trust(m,-6,"Дефицит")
 	if s.events and int(s.time)%15==0:
 		for e in s.events.values():
 			if e.age>=30:
-				s.trust-=4
+				m.Ledger.trust(m,-4,"Затяжное нарушение")
 	var crisis=damaged>=3 or s.loss>=45 or (not m.unlimited and s.debt>=60)
 	if s.recovery>0:
 		if not damaged and not s.events and s.cash>=0 and held:
 			s.recovery=0
-			s.trust=mini(100,s.trust+8)
+			m.Ledger.trust(m,8,"Восстановление")
 			m.ops.log_event(m,"План восстановления выполнен • доверие +8")
 		elif s.time>=s.recovery:
 			s.recovery=0
-			s.trust-=K.PENALTY
+			m.Ledger.trust(m,-K.PENALTY,"Срыв восстановления")
 			m.ops.log_event(m,"План восстановления сорван")
 	elif crisis and s.time>=s.get("next_aid",0):
-		s.cash+=K.GRANT
+		m.Ledger.post(m,K.GRANT*(s.rules[4]/100.0 if s.get("alpha",false) else 1.0),"Экстренная поддержка")
 		s.recovery=s.time+K.RECOVERY
 		s.next_aid=s.time+K.RECOVERY*2
 		m.Inc.log_event(m,"Резерв Фонда +$%d • план восстановления в финансах"%K.GRANT)
 		if s.speed>1:
 			s.speed=1
-	if s.trust<=0:
+	if s.get("alpha",false):
+		if s.trust<15 and not s.warning:
+			s.warning=s.time+m.Rules.REVIEW
+			m.ops.log_event(m,"O5 • верните доверие до 15 за %d с"%m.Rules.REVIEW)
+		if s.trust>=15: s.warning=0.0
+		if s.warning and s.time>=s.warning: s.end="O5 • директор отстранён после срока исправления"
+	elif s.trust<=0:
 		s.end="Директор отстранён • доверие исчерпано"
 	if s.end:
 		s.speed=0

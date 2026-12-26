@@ -80,7 +80,7 @@ static func tick(m):
 	var route_change=false
 	for r in m.s.rooms.values():
 		var on=electronic(r)
-		r.battery=clampf(r.battery+(2 if r.get("powered",true) else -1)*m.STEP,0,RESERVE*r.level)
+		r.battery=clampf(r.battery+(2 if r.get("powered",true) else -1)*m.STEP,0,RESERVE*r.level*(2 if "relay" in m.s.get("projects_done",{}) else 1))
 		if on!=electronic(r) and r.kind=="gate": route_change=true
 		r.door=move_toward(r.door,1.0 if r.get("open_until",0)>m.s.time else 0.0,m.STEP/OPEN)
 	if route_change: m.routes.clear()

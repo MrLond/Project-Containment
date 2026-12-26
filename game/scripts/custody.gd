@@ -7,6 +7,7 @@ const ISSUE=3
 
 static func update(m):
 	var s=m.s
+	if s.get("alpha",false): arrivals(m)
 	var pressure=0.0
 	var count=0
 	for a in s.people:
@@ -21,7 +22,7 @@ static func update(m):
 	s.unrest=clampf(before+delta,0,100)
 	if before<RIOT and s.unrest>=RIOT:
 		m.ops.log_event(m,"Беспорядки в блоке D")
-		s.speed=1
+		if s.speed>1: s.speed=1
 		for p in m.cells:
 			if s.rooms[p].kind=="block": m.ops.Services.damage(m,p,2,"physical")
 
@@ -33,6 +34,7 @@ static func plan(m,d):
 				var p=d.Security.refuge(m,d,a)
 				if p!=m.NONE: d.assign(a,"evac",p,"В укрытие")
 		return
+	if s.get("alpha",false): escorts(m,d)
 	for a in d.free.get("d",[]):
 		if a.id in d.jobs or a.hp<=0 or a.id in s.study.get("members",[]): continue
 		var zone=s.rooms[a.home].zone
@@ -76,6 +78,57 @@ static func plan(m,d):
 			if a.id not in d.jobs and a.get("gear",0)<s.rooms[p].level and d.reachable(m,a.pos,p):
 				d.assign(a,"issue",p,"Получение экипировки")
 				return
+
+static func available(m):
+	var queued=0
+	for job in m.s.convoys: queued+=job.count
+	var quota=[m.Rules.D_QUOTA,m.Rules.D_QUOTA,3,0][m.s.ethics]
+	return maxi(0,mini(m.slots.d-m.counts.d,quota-m.counts.d)-queued)
+
+static func order(m,n):
+	if n<1 or n>available(m): return "Недостаточно мест или квоты"
+	var price=n*m.C.STAFF.d[3]
+	if not m.unlimited and m.s.cash<price: return "Нет средств"
+	if not m.unlimited: m.Ledger.post(m,-price,"Конвой D",n)
+	m.s.convoys.append({"due":m.s.time+15,"count":n})
+	return ""
+
+static func arrivals(m):
+	var s=m.s
+	if s.ethics and s.time>=s.review and s.unrest<50 and m.counts.guard>0 and m.slots.d>=m.counts.d:
+		s.ethics=0
+		m.ops.log_event(m,"EC • ограничения сняты")
+	if s.ethics==3 or s.alert or s.raiders or s.sealed: return
+	for job in s.convoys.duplicate():
+		if job.due>s.time: continue
+		var old=m.unlimited
+		m.unlimited=true
+		var err=m.staff("d")
+		m.unlimited=old
+		if err: return
+		var a=s.people.back()
+		a.pos=Vector2i.ZERO
+		a.next=a.pos
+		a.intake=true
+		m.People.register(s,a,"Прибытие D")
+		job.count-=1
+		m.ops.dirty=true
+		if not job.count: s.convoys.erase(job)
+
+static func escorts(m,d):
+	for a in d.free.get("d",[]):
+		if not a.get("intake",false) or a.id in d.jobs: continue
+		if d.arrived(a,a.home):
+			a.intake=false
+			continue
+		var guard=d.people.get(a.get("escort_id",0))
+		if not guard or guard.id in d.jobs: guard=d.pick(m,"guard",a.pos)
+		var together=guard and guard.pos==a.pos and guard.next==a.next
+		var goal=a.home if together else a.pos
+		d.assign(a,"escort",goal,"Приём D",0,"Ожидание SECR" if not guard else "")
+		if guard:
+			a.escort_id=guard.id
+			d.assign(guard,"escort",goal,"Доставка D",a.id)
 
 static func equip(m,a):
 	a.working=true

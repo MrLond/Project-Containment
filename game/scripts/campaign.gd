@@ -43,6 +43,7 @@ static func begin(m,number,mode,custom,pool):
 	if error: push_error(error)
 	s.orders.clear()
 	s.credited[item]="placed"
+	m.Transfers.init(m)
 	s.candidate=s.uid+1
 	s.stock={"food":22.0,"medical":14.0,"technical":24.0,"research":12.0}
 	s.trust_curve.append([0.0,s.trust])

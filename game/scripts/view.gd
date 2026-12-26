@@ -221,6 +221,7 @@ func _draw():
 				var alarm=p.y in s.get("hot",{}) or s.siren or s.alert or p in hazards or r.zone in zones
 				var id=r.scp if not r.scp in s.stolen else ""
 				if s.get("study",{}).get("carrying",false) and id==s.study.id: id=""
+				if s.get("shipments",{}).get(id,{}).get("loaded",false): id=""
 				var key=id if id else r.kind
 				draw_texture(art.frames[key][r.id%2+int(alarm)*2],base)
 				if r.kind in ["generator","backup"]:
@@ -332,6 +333,11 @@ func _draw():
 				item(s.study.id,motion.get_pose(sim,unit).at(motion.alpha)+Vector2(11,-12))
 	if s.get("study",{}).get("carrying",false) and not s.study.porter:
 		item(s.study.id,Vector2(s.study.parcel)*UNIT+Vector2(0,20))
+	for cargo in s.get("shipments",{}):
+		var shipment=s.shipments[cargo]
+		if shipment.loaded:
+			var courier=motion.poses.get(shipment.porter)
+			item(cargo,courier.at(motion.alpha)+Vector2(11,-12) if courier else Vector2(shipment.pos)*UNIT+Vector2(0,20))
 	for uid in s.get("bodies",{}):
 		var body=s.bodies[uid]
 		if not body.stored and visible_at(body.pos,a,b):

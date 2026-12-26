@@ -37,6 +37,7 @@ static func update(m):
 		var cycle=int(s.time/A.SHIFT)%3
 		var rest=a.shift==cycle and not s.alert and not s.events and a.id not in s.study.get("members",[])
 		a.off=rest and m.counts[a.role]>1 and duty.get(a.role,0)<m.counts[a.role]-1
+		if a.id in s.study.get("members",[]) or s.requests.values().any(func(req):return a.id in req.members and req.state=="Выдано"): a.off=false
 		if a.off: duty[a.role]=duty.get(a.role,0)+1
 		var job=s.tasks.get(a.id,{}).get("type","")
 		if job=="evac" and not a.get("fleeing",false): register(s,a,"Эвакуация")
@@ -73,7 +74,7 @@ static func shifts(m,d):
 				d.dirty=true
 				m.account()
 			else: d.assign(a,"exit",Vector2i.ZERO,"Сдача имущества и выход")
-		elif a.off and not s.alert and not s.events:
+		elif a.off and not s.alert and not s.events and a.hunger<45 and (a.stress>1 or a.fatigue>30):
 			var kind="dorm" if a.fatigue>30 else "lounge"
 			for p in d.facilities.get(kind,[]):
 				if d.reachable(m,a.pos,p) and d.reserve(p,m.capacity(s.rooms[p])):

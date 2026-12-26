@@ -50,6 +50,8 @@ func health(m,a):
 	return 0 if ratio<=0 else 1 if ratio<=O.CRITICAL else 2 if ratio<=O.HEAVY else 3 if ratio<1 else 4
 
 func log_event(m,text):
+	if m.s.get("alpha",false):
+		m.s.chronicle.append([m.s.time,m.s.era,text])
 	m.s.log.push_front("Д%02d  /  "%m.day()+text)
 	if m.s.log.size()>O.LOG_SIZE:
 		m.s.log.pop_back()
@@ -76,7 +78,7 @@ func pick(m,role,p,exclude=[],clearance=0):
 	var result=null
 	var best=INF
 	for a in free.get(role,[]):
-		if a.get("clearance",4)<clearance or a.id in jobs or a.id in exclude or health(m,a)<(3 if role in ["engineer","doctor"] else 4):
+		if a.get("intake",false) or a.get("leaving",false) or a.get("clearance",4)<clearance or a.id in jobs or a.id in exclude or health(m,a)<(3 if role in ["engineer","doctor"] else 4):
 			continue
 		var d=a.pos.distance_squared_to(p)
 		if d<best and reachable(m,a.pos,p):
@@ -153,7 +155,11 @@ func plan(m):
 	Services.patients(m,self)
 	if m.s.get("alpha",false): m.People.shifts(m,self)
 	if m.s.get("v2",false): m.Intel.detain(m,self)
+	if m.s.get("alpha",false): m.Transfers.plan(m,self)
+	var early=m.s.get("alpha",false) and not m.s.study and (m.s.policy==2 or m.s.policy==0 and int(m.s.time/30)%2==1)
+	if early: m.Discovery.plan(m,self)
 	Research.plan(m,self)
+	if m.s.get("alpha",false) and not early: m.Discovery.plan(m,self)
 	if m.s.get("core",false):
 		m.Containment.daily(m,self)
 		m.Containment.watch(m,self)
@@ -191,6 +197,7 @@ func execute(m,a):
 		Services.perform(m,self,a,j)
 		if m.s.get("core",false):
 			m.Roster.perform(m,self,a,j)
+			if j.type=="tech": m.Discovery.perform(m,a,j)
 			if j.type=="issue": Custody.equip(m,a)
 			if j.type=="feeding":
 				m.s.rooms[a.pos].fed=m.s.time

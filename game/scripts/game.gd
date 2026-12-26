@@ -73,6 +73,9 @@ func layout():
 	trust_label.tooltip_text="Доверие руководства Фонда"
 	site_label=label(top,"",ICE,14,true)
 	site_label.tooltip_text="Известность • сотрудники / койки"
+	var emergency=button(top,"!",func():
+		if page not in ["start","new","end"]: command("alert"),RED,false)
+	emergency.tooltip_text="Общая тревога / отбой"
 	var options_button=button(top,"",open_menu.bind("options"),ICE,false)
 	options_button.icon=view.art.glyph("layers")
 	options_button.tooltip_text="Слои (L) · Вспышки · Графика · Скрыть (H)"
@@ -87,6 +90,11 @@ func layout():
 	var bottom = bar(hud,Rect2(area.position+Vector2(0,area.size.y-h),Vector2(area.size.x,h)))
 	for key in ["build","staff","scp","research","finance","control"]:
 		var nav = button(bottom,"Наука" if key=="research" and touch_ui() else "Исследования" if key=="research" else "NAV_"+key.to_upper(),open_menu.bind(key),ICE)
+		if sim.s.get("alpha",false) and key=="finance":
+			nav.text="Директор"
+			nav.pressed.disconnect(nav.pressed.get_connections()[0].callable)
+			nav.pressed.connect(open_menu.bind("director"))
+		if key=="control": nav.text="Безопасность"
 		nav.icon = view.art.glyph(key)
 		nav.tooltip_text=TITLES[key]+"   /   "+{"build":"B","staff":"P","scp":"Архив","research":"R","finance":"F","control":"C"}[key]
 		nav.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -156,6 +164,9 @@ func refresh():
 		status="ЛОКАЛЬНАЯ   /   "+status
 	if s.alert:
 		status=sim.ops.O.ALARMS[s.alarm_mode].to_upper()+("   /   "+status if status else "")
+	if s.get("alpha",false) and not status and s.requests and not s.study:
+		incident.visible=true
+		status="RSC   /   Запрос в терминале"
 	incident.text = status
 	incident.tooltip_text=status
 	incident.clip_text=true
@@ -166,7 +177,7 @@ func refresh():
 	power_label.text="ϟ %d/%d кВт"%[grid.get("load",0),available]
 	power_label.modulate=RED if grid.get("used",0)<grid.get("load",0) else ICE
 	site_label.visible=s.get("v2",false) and not touch_ui() and size.x>=1200
-	if site_label.visible: site_label.text="◉ %.0f   •   %d/%d"%[sim.Intel.exposure(s),s.residents,s.beds]
+	if site_label.visible: site_label.text="SCP %d  •  %d/%d"%[sim.chambers.filter(func(p):return not s.rooms[p].scp.is_empty()).size(),s.residents,s.beds]
 	trust_label.text="◆ %d / 100"%s.get("trust",0)
 	trust_label.modulate=RED if s.get("trust",70)<30 else Color("94d7bf")
 	clock_label.text = (" Д%02d  ·  %02d:%02d" if touch_ui() else "   ДЕНЬ %02d    /    %02d:%02d") % [sim.day(),int(sim.s.time*24/60)%24,int(sim.s.time*24)%60]
@@ -262,6 +273,8 @@ func _input(event):
 		KEY_R: open_menu("research")
 		KEY_F: open_menu("finance")
 		KEY_C: open_menu("control")
+		KEY_T:
+			if sim.s.get("alpha",false): open_menu("director")
 		KEY_F5: save_game()
 		KEY_F6: toggle_section()
 		KEY_HOME: view.focus_at(Vector2i.ZERO)

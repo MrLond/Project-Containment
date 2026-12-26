@@ -139,9 +139,9 @@ static func perform(m,d,a,j):
 		a.working=true
 		if not m.Logistics.use(m,"technical",m.STEP/3,j): return
 		var tools=m.s.get("v2",false) and not d.facilities.get("shop",[]).is_empty()
-		r.effort=r.get("effort",0.0)+m.STEP*(m.Logistics.SHOP_RATE if tools else 1.0)
+		r.effort=r.get("effort",0.0)+m.STEP*(1.2 if "tools" in m.s.get("projects_done",{}) else 1.0)*(m.Logistics.SHOP_RATE if tools else 1.0)
 		if r.effort>=O.REPAIR_TIME*maxi(1,r.wear):
-			m.s.cash-=price
+			m.Ledger.post(m,-price,"Ремонт",r.id)
 			if r.broken:
 				d.log_event(m,"Восстановлен модуль №%d"%r.id)
 			r.broken=false

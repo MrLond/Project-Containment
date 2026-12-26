@@ -21,7 +21,7 @@ func account():
 		for role in C.STAFF:
 			if Site.home(self,role) == r.kind and not (s.get("v2",false) and r.broken):
 				slots[role] += capacity(r)
-		if r.scp and not r.get("fault","") and not r.broken and not s.locked.has(r.zone) and not r.scp in s.events and not r.scp in s.stolen:
+		if r.scp and not s.get("shipments",{}).get(r.scp,{}).get("loaded",false) and not r.get("fault","") and not r.broken and not s.locked.has(r.zone) and not r.scp in s.events and not r.scp in s.stolen:
 			income += C.OBJECTS[r.scp][3]
 		if r.scp:
 			expense += C.OBJECTS[r.scp][4]
@@ -75,7 +75,7 @@ func staff(role, add = true) -> String:
 				if a.home == p:
 					used += 1
 			if used < capacity(s.rooms[p]):
-				s.cash -= 0 if unlimited else data[3]
+				Ledger.post(self,0 if unlimited else -data[3],"Найм",role)
 				s.people.append(agent(role,p))
 				account()
 				return ""
@@ -115,7 +115,7 @@ func acquire(id, target = NONE) -> String:
 			r.scp = id
 			r.fed=s.time
 			r.fault=""
-			s.cash -= 0 if unlimited else data[2]
+			Ledger.post(self,0 if unlimited else -data[2],"Приём",id)
 			s.stats.acquired += 1
 			account()
 			return ""

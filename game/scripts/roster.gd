@@ -9,6 +9,7 @@ static func profile(m,role,index):
 	return result
 
 static func hire(m,role,index):
+	if role=="d" and m.s.get("alpha",false): return "Закажите конвой D"
 	if role=="mtf" or role not in m.C.STAFF or index not in range(m.HR.pool(m)):
 		return "Нет такого кандидата"
 	var result=m.staff(role)

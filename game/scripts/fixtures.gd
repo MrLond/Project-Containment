@@ -6,7 +6,7 @@ const IRON=Color("263338")
 const BONE=Color("d8d5be")
 const ASH=Color("59686a")
 const WARN=Color("ec684a")
-const LAYERS=["Обычный вид","Электроснабжение","Оборудование","Зоны содержания","Персонал","Исследования","Безопасность"]
+const LAYERS=["Обычный вид","Электроснабжение","Оборудование","Зоны содержания","Персонал","Исследования","Безопасность","Вентиляция","Допуск","Защита","Загрязнение"]
 var building := false
 var layer=0
 var hovered=null
@@ -323,6 +323,10 @@ func overlay(p,b,r,alarm):
 		tag="РЕМ"
 		ink=BRASS
 	match layer:
+		7: tag="Фильтр" if r.get("filtered",false) else "Нет фильтра"
+		8: tag="L%d"%r.get("access",0)
+		9: tag="Класс %d"%r.get("strength",1)
+		10: tag="%.0f%% • %.0f%%"%[r.get("air",0),r.get("dirt",0)]
 		1:
 			var power=sim.K.POWER.get(r.kind,2)
 			tag=str(r.get("draw",0))+" кВт"

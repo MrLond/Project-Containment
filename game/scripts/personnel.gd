@@ -34,6 +34,7 @@ static func update(m):
 		s.cohort.clear()
 	if int(s.time)%10 or s.alert: return
 	for role in s.recruit:
+		if role=="d" and s.get("alpha",false): continue
 		if m.counts[role]>=s.recruit[role] or s.cash-m.C.STAFF[role][3]<s.get("recruit_floor",AUTO_FLOOR): continue
 		for i in pool(m):
 			if m.Roster.profile(m,role,s.candidate+i).qualification>=s.get("min_rank",MIN_RANK):

@@ -33,7 +33,7 @@ static func check(m):
 			s.response=true
 	for p in m.chambers:
 		var r=s.rooms[p]
-		if not r.scp or r.scp in s.stolen:
+		if not r.scp or r.scp in s.stolen or s.get("shipments",{}).get(r.scp,{}).get("loaded",false):
 			continue
 		var why=reason(m,p)
 		if why!=r.get("fault",""):
@@ -44,7 +44,7 @@ static func check(m):
 			r.exposure=0
 			continue
 		r.exposure=r.get("exposure",0)+1
-		var grace=K.GRACE[r.scp]*r.level+int(s.time-r.get("inspected",-100)<30)*5
+		var grace=K.GRACE[r.scp]*r.level+8*int("checks" in s.get("projects_done",{}))+int(s.time-r.get("inspected",-100)<30)*5
 		if r.exposure>=grace:
 			m.Inc.breach(m,r.scp,why)
 			r.exposure=0

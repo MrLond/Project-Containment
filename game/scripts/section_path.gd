@@ -85,3 +85,6 @@ func project(a,pose,at,s,dt):
 		turning=maxf(0,turning-dt)
 	rest=move_toward(rest,1 if berth and point.distance_to(goal)<0.3 else 0,dt*4)
 	held=s.study.get("carrying",false) and s.study.get("porter")==a.id
+	if s.get("shipments",{}):
+		for job in s.shipments.values():
+			if job.porter==a.id: held=true

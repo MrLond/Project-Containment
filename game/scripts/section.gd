@@ -111,7 +111,7 @@ func _process(_delta):
 	var not_present=s.study.get("id","") if s.study.get("carrying",false) else ""
 	for p in bays.keys():
 		var r=s.rooms.get(p)
-		if not r or bays[p].tag!=[r.id,r.kind,"" if r.scp==not_present or r.scp in s.stolen else r.scp,r.level,r.get("height",1)]:
+		if not r or bays[p].tag!=[r.id,r.kind,"" if r.scp==not_present or r.scp in s.stolen or s.get("shipments",{}).get(r.scp,{}).get("loaded",false) else r.scp,r.level,r.get("height",1)]:
 			bays[p].node.queue_free()
 			bays.erase(p)
 	for p in s.rooms:
@@ -127,7 +127,7 @@ func _process(_delta):
 			bays.erase(p)
 		if p not in bays:
 			var visible_room=r
-			if r.scp and (r.scp==not_present or r.scp in s.stolen):
+			if r.scp and (r.scp==not_present or r.scp in s.stolen or s.get("shipments",{}).get(r.scp,{}).get("loaded",false)):
 				visible_room=r.duplicate()
 				visible_room.scp=""
 			bays[p]=create(p,visible_room,stairs_up)
