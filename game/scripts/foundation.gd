@@ -32,7 +32,7 @@ static func orders(m):
 
 static func suitable(m,r,id):
 	var req=K.SUPPLY[id]
-	var good=r.kind==m.C.OBJECTS[id][0] or r.kind=="vault" and (id=="500" or id=="012" and r.level>=2)
+	var good=(r.kind=="safe" if m.s.get("v2",false) else r.kind==m.C.OBJECTS[id][0]) or r.kind=="vault" and (id=="500" or id=="012" and r.level>=2)
 	return good and r.get("width",1)>=req[1] and r.level>=req[2] and (not req[3] or r.get("powered",true))
 
 static func findings(m,id):

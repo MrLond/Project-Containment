@@ -1,5 +1,5 @@
 extends RefCounted
-const SKINS={"stairs":"hall","office":"control","testlab":"lab","vault":"safe","monitor":"control","response":"post","ward":"clinic","quarantine":"clinic","generator":"shop","backup":"shop","dorm":"shelter","canteen":"block","lounge":"lab","wash":"hall"}
+const SKINS={"isd":"post","holding":"block","interrogation":"post","raisa":"control","server":"control","archive":"shelter","training":"lab","research":"lab","containment":"control","armory":"barracks","checkpoint":"post","medical":"clinic","morgue":"clinic","engineering":"shop","vent":"shop","janitor":"shop","warehouse":"shelter","solitary":"block","stairs":"hall","office":"control","testlab":"lab","vault":"safe","monitor":"control","response":"post","ward":"clinic","quarantine":"clinic","generator":"shop","backup":"shop","dorm":"shelter","canteen":"block","lounge":"lab","wash":"hall"}
 const NAMES=["Ирина","Сергей","Вера","Максим","Мария","Олег","Анна","Денис","Юлия","Вадим","Рита","Павел"]
 const CLEARANCE={"d":0,"service":1,"science":3,"keeper":3,"admin":2,"rapid":3,"mtf":4}
 const NEEDS={"hunger":["canteen","Обед",42,3],"fatigue":["dorm","Сон",68,8],"stress":["lounge","Отдых",45,5],"hygiene":["wash","Гигиена",58,2]}

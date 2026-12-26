@@ -1,6 +1,6 @@
 extends RefCounted
 const DEPTS={"admin":"Администрация","lab":"Исследования","contain":"Содержание","block":"Блок D","post":"Безопасность","clinic":"Медицина","shop":"Техническая служба","dorm":"Быт"}
-const TYPES={"generator":"shop","backup":"shop","testlab":"lab","monitor":"post","response":"post","ward":"clinic","quarantine":"clinic","dorm":"dorm","canteen":"dorm","wash":"dorm","lounge":"dorm","lab":"lab","block":"block","post":"post","barracks":"post","shelter":"post","clinic":"clinic","shop":"shop","gate":"post"}
+const TYPES={"isd":"admin","holding":"admin","interrogation":"admin","raisa":"admin","server":"admin","archive":"admin","training":"admin","research":"lab","containment":"contain","armory":"post","checkpoint":"post","medical":"clinic","morgue":"clinic","engineering":"shop","vent":"shop","janitor":"dorm","warehouse":"dorm","solitary":"block","generator":"shop","backup":"shop","testlab":"lab","monitor":"post","response":"post","ward":"clinic","quarantine":"clinic","dorm":"dorm","canteen":"dorm","wash":"dorm","lounge":"dorm","lab":"lab","block":"block","post":"post","barracks":"post","shelter":"post","clinic":"clinic","shop":"shop","gate":"post"}
 const HEALTH=["Мёртв","Критическое","Тяжёлое ранение","Лёгкое ранение","Здоров"]
 const WEAR=["Исправно","Повреждено","Неисправно","Уничтожено"]
 const CRITICAL=0.20

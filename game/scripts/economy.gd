@@ -18,7 +18,7 @@ func account():
 	for r in s.rooms.values():
 		expense += C.ROOMS[r.kind][2]*(1+0.2*(r.level-1))
 		for role in C.STAFF:
-			if C.STAFF[role][1] == r.kind:
+			if Site.home(self,role) == r.kind:
 				slots[role] += capacity(r)
 		if r.scp and not r.get("fault","") and not r.broken and not s.locked.has(r.zone) and not r.scp in s.events and not r.scp in s.stolen:
 			income += C.OBJECTS[r.scp][3]
@@ -63,7 +63,7 @@ func staff(role, add = true) -> String:
 		if not unlimited and s.cash < data[3]:
 			return "Не хватает средств"
 		for p in cells:
-			if s.rooms[p].kind != data[1]:
+			if s.rooms[p].kind != Site.home(self,role):
 				continue
 			var used = 0
 			for a in s.people:
@@ -74,7 +74,7 @@ func staff(role, add = true) -> String:
 				s.people.append(agent(role,p))
 				account()
 				return ""
-		return "Нужно свободное место • "+C.ROOMS[data[1]][0]
+		return "Нужно свободное место • "+C.ROOMS[Site.home(self,role)][0]
 	for i in range(s.people.size()-1,-1,-1):
 		var a = s.people[i]
 		if a.role == role and not a.temp and not blocked(a.pos):

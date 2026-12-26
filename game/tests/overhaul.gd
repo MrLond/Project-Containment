@@ -4,6 +4,9 @@ const Save=preload("res://scripts/save.gd")
 const SLOT="res://../.tools/v2-test.bin"
 func _initialize():
 	var m=Sim.new()
+	assert(m.Site.TITLES.size()==36 and m.Site.DEPT.size()==10)
+	for kind in m.Site.TITLES:
+		assert(kind in m.C.ROOMS)
 	m.start_overhaul()
 	m.unlimited=true
 	for point in [Vector2i(4,0),Vector2i(4,1),Vector2i(4,2)]:

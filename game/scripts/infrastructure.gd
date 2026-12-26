@@ -52,6 +52,9 @@ static func footprint(p,width):
 	return cells
 
 static func validate(m,p,kind,width,height=1,free=false,ignore=null):
+	if m.s.get("v2",false) and kind=="control":
+		for r in m.s.rooms.values()+m.s.plans.values()+m.s.projects.values():
+			if r.kind=="control" and (ignore==null or r!=m.s.plans.get(ignore)): return "Центр управления уже существует"
 	if width<1 or width>8 or height<1 or height>3:
 		return "Недопустимые размеры"
 	if not m.s.get("v2",false) and (width>3 or m.s.science<K.EXPAND[width-1]):

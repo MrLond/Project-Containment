@@ -350,9 +350,10 @@ func content(key):
 				var job=s.projects[pos]
 				note("%s  %s  •  %d%%\n%s"%[C.ROOMS[job.kind][0],pos,100*job.work/job.duration,job.status])
 				action("Отменить заказ",func(): sim.Infra.cancel(sim,pos); open_menu("build"))
-			for group in C.SECTIONS:
+			var groups=sim.Site.SECTIONS if s.get("v2",false) else C.SECTIONS
+			for group in groups:
 				var picture = "control" if group=="admin" else group
-				var btn = action(C.SECTIONS[group],show_section.bind(group),view.art.accent(group if group in C.CLASSES else "admin"))
+				var btn = action(groups[group],show_section.bind(group),view.art.accent(group if group in C.CLASSES else "admin"))
 				btn.icon = view.art.tiles[picture]
 				btn.add_theme_constant_override("icon_max_width",86)
 				btn.custom_minimum_size.y = 62
@@ -360,9 +361,11 @@ func content(key):
 				btn.add_theme_constant_override("h_separation",16)
 		"modules":
 			var tint = view.art.accent(section if section in C.CLASSES else "admin")
-			action("‹   Разделы    /    "+C.SECTIONS[section],open_menu.bind("build"),tint)
+			action("‹   Разделы    /    "+(sim.Site.SECTIONS if s.get("v2",false) else C.SECTIONS)[section],open_menu.bind("build"),tint)
 			var options = []
-			if section not in C.CLASSES:
+			if s.get("v2",false):
+				options=sim.Site.GROUPS[section]
+			elif section not in C.CLASSES:
 				for kind in C.ROOMS:
 					if kind != "entry" and sim.sector(kind)=="admin" and sim.ops.O.TYPES.get(kind,"admin")==section:
 						options.append(kind)
@@ -371,11 +374,12 @@ func content(key):
 			for kind in options:
 				var r = C.ROOMS[kind]
 				var title = ("Камера " if kind in C.CLASSES else "") + r[0]
+				if s.get("v2",false) and kind=="safe": title="Камера содержания"
 				var btn = action("%s   %s" % [title,money(r[1])],prepare.bind(kind),tint)
 				btn.icon = view.art.tiles[kind]
 				btn.add_theme_constant_override("icon_max_width",55)
 				btn.add_theme_font_size_override("font_size",16)
-			if section in C.CLASSES:
+			if section in C.CLASSES and not s.get("v2",false):
 				note("Поставьте шлюз на границе. Камеры и коридоры одного класса образуют общую зону.")
 		"place":
 			var r = C.ROOMS[mode]
@@ -485,6 +489,8 @@ func content(key):
 				note(line)
 
 func staff_line(role):
+	if role in sim.Site.DEPT and sim.s.get("v2",false):
+		note("%s   /   %s"%[sim.Site.DEPT[role][0],sim.Site.DEPT[role][1]],GOLD)
 	var data = C.STAFF[role]
 	note("%s   %d / %d    •    $%d в день" % [data[0],sim.counts[role],sim.slots[role],data[2]])
 	var line = row()
@@ -498,6 +504,7 @@ func room_info():
 	view.valid = true
 	reveal_cell()
 	note("%s   /   №%d    ур. %d" % [d[0],r.id,r.level],GOLD,19)
+	if sim.s.get("v2",false): note(sim.Site.TITLES.get(r.kind,"Инфраструктура"),ICE,14)
 	note(d[4])
 	if r.get("width",1)>1 or r.get("height",1)>1: note("Габариты %d × %d"%[r.width,r.height])
 	note("Мест %d   •   $%d в день" % [sim.capacity(r),d[2]*(1+0.2*(r.level-1))])

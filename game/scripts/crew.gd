@@ -2,6 +2,8 @@ extends RefCounted
 
 # Atlas rows are deterministic variants. No visual state enters the save slot.
 const SHEETS={
+	"isd":preload("res://assets/staff_guard.png"),
+	"raisa":preload("res://assets/staff_admin.png"),
 	"science":preload("res://assets/staff_science.png"),
 	"guard":preload("res://assets/staff_guard.png"),
 	"rapid":preload("res://assets/staff_rapid.png"),
