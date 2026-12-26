@@ -8,6 +8,7 @@ static func issue(m):
 			m.s.orders[id]={"field":id in ["012","871"],"mandatory":id=="018","due":m.s.time+K.DEADLINE,"accepted":false,"late":false,"status":"Ожидает решения"}
 
 static func accept(m,id):
+	if id in m.s.get("deals",{}): return "Уже заказано MC&D"
 	if id not in m.s.orders:
 		return "Распоряжение закрыто"
 	m.s.orders[id].accepted=true

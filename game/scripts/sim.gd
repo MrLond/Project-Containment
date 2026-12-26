@@ -137,6 +137,7 @@ func tick():
 				Logistics.tick(self)
 				ops.Custody.update(self)
 				Intel.update(self)
+				Relations.update(self)
 			Infra.power(self)
 			Foundation.orders(self)
 			Containment.check(self)
@@ -146,7 +147,7 @@ func tick():
 			Inc.check(self)
 		if int(s.time)>=120 and int(s.time)%60==0:
 			ops.Services.wear(self)
-			if not s.get("core",false) or (s.stats.acquired>1 and rng.randf()<0.22):
+			if not s.get("v2",false) and (not s.get("core",false) or (s.stats.acquired>1 and rng.randf()<0.22)):
 				Raid.attempt(self)
 	Response.dispatch(self)
 	Raid.tick(self)

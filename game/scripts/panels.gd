@@ -11,7 +11,7 @@ var hiring=""
 var moving_plan=null
 var floors=1
 var span=1
-const TITLES = {"options":"Отображение","orders":"Распоряжения","hire":"Кандидаты","person":"Сотрудник","research":"Исследования","journal":"Сводка","dept":"Сектор","build":"Стройка","modules":"Модули","staff":"Персонал","scp":"Архив SCP","finance":"Финансы","control":"Управление","system":"Дирекция","start":"УЗЕЛ 07   /   Архив","new":"Новая партия","room":"Модуль","place":"Установка","remove":"Снос","end":"Связь потеряна","card":"Досье объекта","dev":"Отладка","credits":"Источники"}
+const TITLES = {"market":"Внешние предложения","options":"Отображение","orders":"Распоряжения","hire":"Кандидаты","person":"Сотрудник","research":"Исследования","journal":"Сводка","dept":"Сектор","build":"Стройка","modules":"Модули","staff":"Персонал","scp":"Архив SCP","finance":"Финансы","control":"Управление","system":"Дирекция","start":"УЗЕЛ 07   /   Архив","new":"Новая партия","room":"Модуль","place":"Установка","remove":"Снос","end":"Связь потеряна","card":"Досье объекта","dev":"Отладка","credits":"Источники"}
 var sim = preload("res://scripts/sim.gd").new()
 var view = preload("res://scripts/view.gd").new()
 var hud := Control.new()
@@ -463,7 +463,23 @@ func content(key):
 				if not order.accepted:
 					action("Принять распоряжение",func(): done(sim.Foundation.accept(sim,id),"orders"))
 			action("Обновить",open_menu.bind("orders"))
+		"market":
+			note("MC&D   /   "+("торги до %d с"%s.market if s.market>s.time else "следующее окно через %d с"%(sim.Relations.PERIOD-int(s.time)%sim.Relations.PERIOD)),GOLD)
+			for id in C.OBJECTS:
+				if id in s.deals:
+					note("SCP-"+id+" • ожидает места и бюджета")
+					action("Отменить заказ",func(): s.deals.erase(id); open_menu("market"))
+				elif id in s.sales:
+					note("SCP-"+id+" • передача")
+				elif s.market>s.time:
+					var owned=sim.locate(id)!=sim.NONE
+					if owned and s.credited.get(id)=="sold": continue
+					var title=("Продать без санкции " if owned else "Заказать ")+"SCP-"+id+"  "+money(sim.Relations.price(sim,id,owned))
+					action(title,func(): done(sim.Relations.sell(sim,id) if owned else sim.Relations.buy(sim,id),"market"),RED if owned else ICE)
+			note("Несанкционированная передача грозит потерей доверия O5. Покупка оплачивается при размещении.")
+			action("Обновить",open_menu.bind("market"))
 		"scp":
+			if s.get("v2",false): action("Внешние предложения",open_menu.bind("market"))
 			if s.get("core",false):
 				action("Распоряжения Фонда",open_menu.bind("orders"),GOLD)
 			action("Исследования и отчёты",open_menu.bind("research"),GOLD)

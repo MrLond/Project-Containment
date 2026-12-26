@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Relations=preload("res://scripts/relations.gd")
 const Intel=preload("res://scripts/intelligence.gd")
 const Logistics=preload("res://scripts/logistics.gd")
 const HR=preload("res://scripts/personnel.gd")
@@ -70,6 +71,7 @@ func rebuild(topology_changed=true):
 		s.merge({"plans":{}})
 		Logistics.init(s)
 		Intel.init(s)
+		Relations.init(s)
 		Access.sectors(self)
 
 # One reverse BFS per destination and clearance. All actors reuse it.
