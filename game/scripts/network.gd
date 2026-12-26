@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Access=preload("res://scripts/access.gd")
 const Infra=preload("res://scripts/infrastructure.gd")
 const C = preload("res://data/config.gd")
 const LIMIT := Vector2i(16, 10)
@@ -60,6 +61,8 @@ func rebuild(topology_changed=true):
 		if r.kind == "control" and not r.broken and r.get("powered",true):
 			controls += 1
 
+	if s.get("v2",false) and topology_changed: Access.sectors(self)
+
 # One reverse BFS per destination and clearance. All actors reuse it.
 func step(src, goal, special = false, safe=false):
 	if goal not in links or src not in links:
@@ -74,6 +77,8 @@ func step(src, goal, special = false, safe=false):
 			i += 1
 			for q in links[p]:
 				if q.y!=p.y and s.rooms[p].kind=="lift" and (not s.rooms[p].get("powered",true) or not s.rooms[q].get("powered",true)):
+					continue
+				if s.get("v2",false) and not special and (s.rooms[p].kind=="gate" and not Access.electronic(s.rooms[p]) or s.rooms[q].kind=="gate" and not Access.electronic(s.rooms[q])):
 					continue
 				if tree.has(q) or (safe and p in danger):
 					continue

@@ -458,7 +458,7 @@ func content(key):
 					var z = s.rooms[p].zone
 					if z and not z in zones:
 						zones.append(z)
-						action("№%d   %s   /   %s" % [z,sim.sector(s.rooms[p].kind).to_upper(),"Открыть" if sim.blocked(p) else "Закрыть"],command.bind("lock",z),GOLD)
+						action("№%d   %s   /   %s" % [z,sim.ops.O.DEPTS[sim.ops.sector(sim,p)],"Открыть" if sim.blocked(p) else "Закрыть"],command.bind("lock",z),GOLD)
 			for line in s.log:
 				note(line)
 
@@ -501,7 +501,10 @@ func room_info():
 				if C.OBJECTS[id][0] == r.kind and sim.locate(id) == sim.NONE:
 					order_line(id)
 	live=note(live_text())
-	action("Изменить сектор",open_menu.bind("dept"))
+	if sim.s.get("v2",false):
+		note("Сектор • "+sim.ops.O.DEPTS[r.dept])
+		note("%s   /   допуск %d   /   АКБ %.0f с"%[sim.Access.type_of(sim,r),r.access,r.battery])
+	else: action("Изменить сектор",open_menu.bind("dept"))
 	if r.scp:
 		note("Научный допуск %d   /   %s"%[sim.K.CLEAR[r.scp],sim.K.SUPPLY[r.scp][4]])
 	if r.kind=="shelter" and not r.broken:

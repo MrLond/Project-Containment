@@ -24,6 +24,7 @@ func check(p: Vector2i, kind: String,free=false) -> String:
 		var r = s.rooms[q]
 		if blocked(q):
 			return "Сначала откройте зону"
+		if s.get("v2",false): continue
 		if sector(r.kind) != sector(kind) and not "gate" in [kind,r.kind]:
 			return "На границе зоны нужен шлюз"
 		if r.zone and sector(kind) != "admin":
@@ -102,7 +103,7 @@ func demolish(p) -> String:
 				seen[q] = true
 	if seen.size() != cells.size()-1:
 		return "Снос отрежет часть комплекса"
-	if r.zone and links[p].filter(func(q): return s.rooms[q].zone == r.zone).size() > 1:
+	if not s.get("v2",false) and r.zone and links[p].filter(func(q): return s.rooms[q].zone == r.zone).size() > 1:
 		return "Начните с края зоны"
 	for a in s.people:
 		if a.pos == p or a.next == p or a.goal == p:

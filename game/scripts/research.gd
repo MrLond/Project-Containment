@@ -148,7 +148,7 @@ static func plan(m,d):
 		if not d.reachable(m,a.pos,p):
 			close(m,d,false,"Прервано • путь закрыт")
 			return
-		all_here=all_here and d.arrived(a,p)
+		all_here=all_here and d.arrived(a,p) and (not s.get("v2",false) or a.get("depth",0)>=1)
 		var label=O.STAGES[t.stage]
 		if t.subject and a.role=="guard" and t.stage in [0,1,5]:
 			label="Конвой D-%d"%t.subject

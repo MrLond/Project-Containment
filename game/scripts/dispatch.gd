@@ -174,6 +174,10 @@ func execute(m,a):
 		j.reason="Угроза"
 		return true
 	if arrived(a,a.goal):
+		if m.s.get("v2",false) and a.get("depth",0)<1:
+			j.reason="Вход" if m.Access.permission(m,a,a.pos,j.type) else "Нет допуска или питания двери"
+			j.status="Ожидание"
+			return true
 		Services.perform(m,self,a,j)
 		if m.s.get("core",false):
 			m.Roster.perform(m,self,a,j)

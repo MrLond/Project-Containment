@@ -1,6 +1,7 @@
 extends RefCounted
 
 static func travel(m, a, speed: float,safe=false):
+	if a.get("depth",0)>0: return
 	if a.next != a.pos and ((safe and a.next in m.danger) or a.next not in m.links[a.pos] or (a.role != "mtf" and m.blocked(a.next) != m.blocked(a.pos))):
 		a.next = a.pos
 		a.progress = 0.0
@@ -23,6 +24,8 @@ static func travel(m, a, speed: float,safe=false):
 	var fast = m.s.rooms[a.pos].level
 	a.progress += m.STEP*speed*(1.0+0.12*(fast-1))
 	if a.progress >= 1:
+		if a.pos.y!=a.next.y and a.has("fatigue") and m.s.get("v2",false):
+			a.fatigue=minf(100,a.fatigue+2)
 		a.pos = a.next
 		a.progress = 0.0
 

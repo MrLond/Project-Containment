@@ -118,7 +118,8 @@ func _process(_delta):
 			actors[id]=b
 		var sprite=actors[id]
 		var inside=pose.act>0 and pose.cycles==0 and not a.has("ride")
-		var z=move_toward(sprite.position.z,-1.53 if inside else 0.22,dt*4)
+		var target=lerpf(0.22,-1.53,a.get("depth",0)) if s.get("v2",false) else -1.53 if inside else 0.22
+		var z=move_toward(sprite.position.z,target,dt*5)
 		var moving=absf(z-sprite.position.z)>0.001
 		if moving or inside: opens[a.pos]=true
 		var sleeping=pose.act==86
@@ -131,4 +132,5 @@ func _process(_delta):
 			projections[id]=cam.unproject_position(sprite.position)
 	for p in bays:
 		var door=bays[p].door
-		door.position.x=move_toward(door.position.x,-1.12 if p in opens and not view.sim.blocked(p) else -2.62,dt*5)
+		var slide=s.rooms[p].get("door",float(p in opens))
+		door.position.x=move_toward(door.position.x,-2.62+1.5*slide,dt*5)

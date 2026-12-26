@@ -132,6 +132,7 @@ func tick():
 	else:
 		Response.review_alarm(self)
 	ops.tick(self)
+	if s.get("v2",false): Access.tick(self)
 	var assigned=s.tasks
 	for a in s.people:
 		if a.has("ride") or (s.get("core",false) and Roster.step(self,a)):

@@ -89,7 +89,7 @@ func board(m,c,first):
 				person.facing=direction
 	phase(c,"board")
 
-func update(m,c):
+func update(m,c,level=1):
 	c.time+=m.STEP
 	match c.phase:
 		"idle":
@@ -97,7 +97,7 @@ func update(m,c):
 				c.to=calls[c.queue[0]][0].pos.y
 				phase(c,"open" if c.y==c.to else "fetch")
 		"fetch","run":
-			c.y=move_toward(c.y,c.to,O.LIFT_SPEED*m.STEP)
+			c.y=move_toward(c.y,c.to,O.LIFT_SPEED*m.STEP*(1+0.25*(level-1)))
 			if c.y==c.to:
 				phase(c,"open")
 		"open":
@@ -130,7 +130,12 @@ func tick(m):
 			var uid=c.queue[i]
 			if uid not in calls or calls[uid][2]!=key or calls[uid][0].hp<=0:
 				c.queue.remove_at(i)
-		update(m,c)
+		if m.s.get("v2",false) and not m.s.rooms[key].get("powered",true):
+			c.queue.clear()
+			if c.phase=="fetch" and not c.riders:
+				c.to=roundi(c.y)
+		if not m.s.get("v2",false) or m.Access.electronic(m.s.rooms[key]) or not c.riders:
+			update(m,c,m.s.rooms[key].level)
 		if c.queue:
 			var ranks={}
 			for uid in c.queue:
