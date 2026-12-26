@@ -41,6 +41,9 @@ static func plan(m,d):
 			continue
 		if s.get("unrest",0)>=BREAKOUT and a.id==d.free.d[0].id:
 			var guard=d.pick(m,"guard",a.pos)
+			if a.get("stopped",false) and s.time<a.get("decide",0):
+				d.assign(a,"escort",a.pos,"Задержан на КПП")
+				continue
 			if not guard and d.reachable(m,a.pos,Vector2i.ZERO):
 				a.flee=true
 				d.assign(a,"escort",Vector2i.ZERO,"Побег")

@@ -42,7 +42,7 @@ static func command(m,key,zone=0):
 			if not m.unlimited and s.cash < m.C.CALL:
 				return "Недостаточно средств"
 			s.cash -= 0 if m.unlimited else m.C.CALL
-			s.eta = 10.0
+			s.eta = 5.0 if "pad" in s.get("surface",{}) else 10.0
 		_:
 			return "Неизвестная команда"
 	return ""

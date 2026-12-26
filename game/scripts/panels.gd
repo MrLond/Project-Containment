@@ -11,7 +11,7 @@ var hiring=""
 var moving_plan=null
 var floors=1
 var span=1
-const TITLES = {"market":"Внешние предложения","options":"Отображение","orders":"Распоряжения","hire":"Кандидаты","person":"Сотрудник","research":"Исследования","journal":"Сводка","dept":"Сектор","build":"Стройка","modules":"Модули","staff":"Персонал","scp":"Архив SCP","finance":"Финансы","control":"Управление","system":"Дирекция","start":"УЗЕЛ 07   /   Архив","new":"Новая партия","room":"Модуль","place":"Установка","remove":"Снос","end":"Связь потеряна","card":"Досье объекта","dev":"Отладка","credits":"Источники"}
+const TITLES = {"surface":"Поверхность","market":"Внешние предложения","options":"Отображение","orders":"Распоряжения","hire":"Кандидаты","person":"Сотрудник","research":"Исследования","journal":"Сводка","dept":"Сектор","build":"Стройка","modules":"Модули","staff":"Персонал","scp":"Архив SCP","finance":"Финансы","control":"Управление","system":"Дирекция","start":"УЗЕЛ 07   /   Архив","new":"Новая партия","room":"Модуль","place":"Установка","remove":"Снос","end":"Связь потеряна","card":"Досье объекта","dev":"Отладка","credits":"Источники"}
 var sim = preload("res://scripts/sim.gd").new()
 var view = preload("res://scripts/view.gd").new()
 var hud := Control.new()
@@ -137,7 +137,8 @@ func select_cell(cell):
 			view.follow=0
 			view.focus_approach()
 		else:
-			message("Поверхность   •   Дорога к КПП")
+			if sim.s.get("v2",false): open_menu("surface")
+			else: message("Поверхность   •   Дорога к КПП")
 		return
 	if page!="place": cell=sim.upper.get(cell,cell)
 	chosen = cell
@@ -344,6 +345,7 @@ func content(key):
 		"build":
 			if s.has("grid"):
 				note(sim.Foundation.dashboard(sim),GOLD)
+			if s.get("v2",false): action("Поверхность",open_menu.bind("surface"))
 			var plans=s.get("plans",{})
 			if plans:
 				action("Запустить все чертежи",func(): done(sim.Planning.activate(sim,plans.keys()),"build"))
@@ -463,6 +465,12 @@ func content(key):
 				if not order.accepted:
 					action("Принять распоряжение",func(): done(sim.Foundation.accept(sim,id),"orders"))
 			action("Обновить",open_menu.bind("orders"))
+		"surface":
+			for k in sim.Perimeter.UPGRADES:
+				var data=sim.Perimeter.UPGRADES[k]
+				note(data[2])
+				if k in s.surface: note(data[0]+" • готово",GOLD)
+				else: action(data[0]+"   "+money(data[1]),func(): done(sim.Perimeter.buy(sim,k),"surface"))
 		"market":
 			note("MC&D   /   "+("торги до %d с"%s.market if s.market>s.time else "следующее окно через %d с"%(sim.Relations.PERIOD-int(s.time)%sim.Relations.PERIOD)),GOLD)
 			for id in C.OBJECTS:

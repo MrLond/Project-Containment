@@ -55,6 +55,7 @@ func landscape():
 	if sim.s.get("core",false):
 		var night=clampf(cos(motion.clock*TAU/sim.DAY)+0.25,0,1)
 		draw_rect(Rect2(-span.x,roof-260,span.x*2,260),Color(0.03,0.08,0.2,0.62*night))
+	if sim.s.get("v2",false): sim.Perimeter.draw(self,roof)
 	if sim.s.raiders or sim.s.alert:
 		var beacon=Color("ff6433") if dim or int(motion.clock*4)%2 else Color("692218")
 		draw_rect(Rect2(-24,roof-79,48,3),beacon)

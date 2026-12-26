@@ -27,7 +27,7 @@ static func launch(m):
 		a.goal = goal
 		a.loot = ""
 		a.wait = 0.0
-		a.approach = m.C.APPROACH+i*1.3
+		a.approach = m.C.APPROACH+i*1.3+3*int("fence" in m.s.get("surface",{}))+5*int("towers" in m.s.get("surface",{}))
 		a.retreat = false
 		m.s.raiders.append(a)
 	Inc.log_event(m,"Повстанцы Хаоса на подходе к КПП")

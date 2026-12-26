@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Perimeter=preload("res://scripts/perimeter.gd")
 const Relations=preload("res://scripts/relations.gd")
 const Intel=preload("res://scripts/intelligence.gd")
 const Logistics=preload("res://scripts/logistics.gd")
@@ -68,7 +69,7 @@ func rebuild(topology_changed=true):
 			controls += 1
 
 	if s.get("v2",false) and topology_changed:
-		s.merge({"plans":{}})
+		s.merge({"plans":{},"surface":{}})
 		Logistics.init(s)
 		Intel.init(s)
 		Relations.init(s)

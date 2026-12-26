@@ -91,6 +91,15 @@ static func vitals(m,d):
 	for a in m.s.people:
 		if a.hp>0:
 			if a.role=="d" and a.get("flee",false) and a.pos==Vector2i.ZERO and m.s.tasks.get(a.id,{}).get("label","")=="Побег":
+				if "checkpoint" in m.s.get("surface",{}) and not a.get("stopped",false):
+					a.stopped=true
+					a.flee=false
+					a.returning=true
+					a.decide=m.s.time+12
+					a.wait=12.0
+					d.log_event(m,"КПП • попытка побега №%d"%a.id)
+					d.dirty=true
+					continue
 				m.s.escapes+=1
 				d.log_event(m,"Побег D-%d"%a.id)
 				remove.append(a)
