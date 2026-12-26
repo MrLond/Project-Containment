@@ -68,10 +68,28 @@ func start_site():
 	s.people.back().clearance=4
 	restored.emit()
 
+func start_foundation():
+	reset()
+	s.v2=true
+	unlimited=true
+	for row in [[-2,0,"office"],[-3,0,"stairs"],[-4,0,"hall"],[-5,0,"warehouse"],[2,0,"lift"],[3,0,"hall"],[4,0,"engineering"],[5,0,"shop"],[-3,1,"stairs"],[-2,1,"dorm"],[-1,1,"canteen"],[0,1,"janitor"],[1,1,"generator"],[2,1,"lift"]]:
+		var issue=install(Vector2i(row[0],row[1]),row[2])
+		if issue: push_error(issue)
+	account()
+	for role in ["engineer","admin","service"]:
+		var issue=staff(role)
+		if issue: push_error(issue)
+	unlimited=false
+	s.cash=float(C.START)
+	enable_core()
+	rebuild()
+	restored.emit()
+
 func start_overhaul():
 	start_site()
 	s.v2=true
 	rebuild()
+	account()
 	restored.emit()
 
 func enable_core():
@@ -113,6 +131,7 @@ func tick():
 	if roundi(s.time*10)%10 == 0:
 		if s.get("core",false):
 			Roster.vitals(self)
+			if s.get("v2",false): HR.update(self)
 			Infra.power(self)
 			Foundation.orders(self)
 			Containment.check(self)

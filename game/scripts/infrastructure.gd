@@ -143,7 +143,7 @@ static func perform(m,a,j):
 		return
 	var order=s.projects[p]
 	a.working=true
-	order.work+=m.STEP*(1+0.12*(a.qualification-1)+0.15*int(a.specialty=="Оборудование")+minf(0.25,a.experience/800))
+	order.work+=m.STEP*(m.HR.performance(m,a) if s.get("v2",false) else 1.0)*(1+0.12*(a.qualification-1)+0.15*int(a.specialty=="Оборудование")+minf(0.25,a.experience/800))
 	if order.work<order.duration:
 		return
 	if order.upgrade:

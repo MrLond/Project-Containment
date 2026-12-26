@@ -1,0 +1,25 @@
+extends SceneTree
+const Sim=preload("res://scripts/sim.gd")
+func _initialize():
+	var m=Sim.new()
+	m.start_foundation()
+	var s=m.s
+	assert(s.beds==6 and s.residents==4 and m.counts.engineer==1 and s.grid.load<s.grid.main)
+	assert(m.Roster.hire(m,"science",0))
+	m.unlimited=true
+	assert(not m.install(Vector2i(6,0),"research"))
+	m.account()
+	assert(not m.Roster.hire(m,"science",0))
+	assert(s.people.back().approach>0)
+	assert(not m.Roster.hire(m,"engineer",0))
+	assert(m.Roster.hire(m,"guard",0))
+	assert(not m.install(Vector2i(7,0),"training"))
+	m.Infra.power(m)
+	m.advance(60)
+	assert(s.people.back().approach==0)
+	assert(s.people.any(func(a): return a.qualification==4))
+	assert(not m.demolish(Vector2i(-2,1)))
+	m.account()
+	assert(s.beds==0 and s.people.size()==6)
+	print("PASS starter, offices, intake, beds, training, overcrowding")
+	quit()

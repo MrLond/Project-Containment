@@ -9,6 +9,7 @@ var slots := {}
 
 func account():
 	research = 0
+	if s.get("v2",false): HR.census(self)
 	income = C.BASE
 	expense = 0
 	wages = 0
@@ -18,7 +19,7 @@ func account():
 	for r in s.rooms.values():
 		expense += C.ROOMS[r.kind][2]*(1+0.2*(r.level-1))
 		for role in C.STAFF:
-			if Site.home(self,role) == r.kind:
+			if Site.home(self,role) == r.kind and not (s.get("v2",false) and r.broken):
 				slots[role] += capacity(r)
 		if r.scp and not r.get("fault","") and not r.broken and not s.locked.has(r.zone) and not r.scp in s.events and not r.scp in s.stolen:
 			income += C.OBJECTS[r.scp][3]
@@ -60,9 +61,13 @@ func staff(role, add = true) -> String:
 		return "МОГ вызывается через центр управления"
 	var data = C.STAFF[role]
 	if add:
+		if s.get("v2",false):
+			if role!="d" and s.residents>=s.beds: return "Нет свободной койки в общежитии"
+			if counts[role]>=slots[role]: return "Нет рабочего места • "+C.ROOMS[Site.home(self,role)][0]
 		if not unlimited and s.cash < data[3]:
 			return "Не хватает средств"
 		for p in cells:
+			if s.get("v2",false) and (s.rooms[p].broken or role=="d" and not s.rooms[p].zone): continue
 			if s.rooms[p].kind != Site.home(self,role):
 				continue
 			var used = 0

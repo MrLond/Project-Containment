@@ -3,13 +3,14 @@ const K=preload("res://data/core.gd")
 
 static func profile(m,role,index):
 	var level=1+index%3
-	return {"name":K.NAMES[index%K.NAMES.size()]+" "+["А.","В.","С.","Д.","Е."][int(index/3.0)%5],"qualification":level,"specialty":K.SPECIALTIES[index%3],"clearance":mini(4,K.CLEARANCE.get(role,2)+int(level==3 and role!="d")),"class_id":"D" if role=="d" else "B" if role=="admin" else "C","experience":0.0,"expertise":{},"fatigue":0.0,"stress":0.0,"hunger":0.0,"hygiene":0.0,"shift":index%3}
+	if m.s.get("v2",false) and m.s.get("admin_work",0)>0 and index%5==0: level=4
+	return {"file":index,"age":21+index*7%36,"name":K.NAMES[index%K.NAMES.size()]+" "+["А.","В.","С.","Д.","Е."][int(index/3.0)%5],"qualification":level,"specialty":K.SPECIALTIES[index%3],"clearance":mini(4,K.CLEARANCE.get(role,2)+int(level==3 and role!="d")),"class_id":"D" if role=="d" else "B" if role=="admin" else "C","experience":0.0,"expertise":{},"fatigue":0.0,"stress":0.0,"hunger":0.0,"hygiene":0.0,"shift":index%3}
 
 static func hire(m,role,index):
-	if role=="mtf" or role not in m.C.STAFF or index not in range(3):
+	if role=="mtf" or role not in m.C.STAFF or index not in range(m.HR.pool(m)):
 		return "Нет такого кандидата"
 	var result=m.staff(role)
-	if result and role=="engineer" and not m.slots.engineer and not m.counts.engineer and (m.s.cash>=m.C.STAFF.engineer[3] or m.unlimited):
+	if result and not m.s.get("v2",false) and role=="engineer" and not m.slots.engineer and not m.counts.engineer and (m.s.cash>=m.C.STAFF.engineer[3] or m.unlimited):
 		m.s.people.append(m.agent(role,Vector2i.ZERO))
 		m.s.cash-=0 if m.unlimited else m.C.STAFF.engineer[3]
 		m.account()
@@ -31,8 +32,10 @@ static func step(m,a):
 		if a.approach==0:
 			m.ops.dirty=true
 		return true
-	if a.working:
+	if a.working and m.s.tasks.get(a.id,{}).get("type") not in ["course","needs"]:
 		a.experience+=m.STEP
+		if m.s.get("v2",false) and a.qualification<5 and a.experience>=m.HR.XP[a.qualification]:
+			a.qualification+=1
 	return false
 
 static func vitals(m):
@@ -41,6 +44,7 @@ static func vitals(m):
 			continue
 		var strain=1.0 if int(m.s.time/20.0)%3==a.shift else 0.65
 		for key in K.NEEDS:
+			if key=="hygiene" and m.s.get("v2",false): continue
 			var change=strain if key!="stress" else 2.0 if m.s.alert or a.pos in m.danger else 0.3
 			a[key]=minf(100,a[key]+change)
 
@@ -54,6 +58,7 @@ static func plan(m,d):
 		var urgency=1.0
 		var dest=m.NONE
 		for key in K.NEEDS:
+			if key=="hygiene" and m.s.get("v2",false): continue
 			var need=K.NEEDS[key]
 			var score=a[key]/(need[2]+a.shift*3)
 			if a.get("routine","")==key:
@@ -69,16 +74,20 @@ static func plan(m,d):
 		if choice:
 			d.reserve(dest,m.capacity(m.s.rooms[dest]))
 			d.assign(a,"needs",dest,K.NEEDS[choice][1],choice)
-		elif a.role in ["service","admin","keeper","rapid"]:
+		elif m.s.get("v2",false) and m.HR.training(m,d,a):
+			continue
+		elif a.role in ["service","admin","keeper","rapid","isd","raisa"]:
 			var p=a.home
 			if a.role=="keeper" and m.chambers:
 				var q=m.chambers[int(m.s.time/12.0)%m.chambers.size()]
 				if d.reachable(m,a.pos,q):
 					p=q
-			d.assign(a,"shift",p,{"admin":"Отчётность","service":"Обслуживание","keeper":"Проверка условий","rapid":"Дежурство ГБР"}[a.role])
+			d.assign(a,"shift",p,{"isd":"Проверка досье","raisa":"Защита данных","admin":"Отчётность","service":"Обслуживание","keeper":"Проверка условий","rapid":"Дежурство ГБР"}[a.role])
 
 static func perform(m,d,a,j):
-	if j.type=="needs":
+	if j.type=="course":
+		m.HR.learn(m,a)
+	elif j.type=="needs":
 		if m.s.rooms[a.pos].broken or not m.s.rooms[a.pos].get("powered",true):
 			d.dirty=true
 			return

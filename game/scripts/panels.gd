@@ -158,7 +158,7 @@ func start(fresh):
 	var state = Save.continue_game() if not fresh else null
 	if fresh:
 		if testing: sim.start_site()
-		else: sim.start_overhaul()
+		else: sim.start_foundation()
 	elif state != null:
 		sim.restore(state)
 		sim.enable_core()
@@ -415,12 +415,19 @@ func content(key):
 			action("Подтвердить снос",func(): done(sim.demolish(chosen),"","Модуль снят"),RED)
 			action("Отмена",open_menu.bind("room"))
 		"hire":
-			for i in 3:
+			if s.get("v2",false):
+				var auto=s.recruit.get(hiring,0)
+				action("Автонаём   •   "+("до %d"%auto if auto else "выкл."),func(): cycle_recruit(hiring,auto))
+				note("Junior и выше • остаток от $%d"%sim.HR.AUTO_FLOOR)
+			for i in sim.HR.pool(sim):
 				var candidate=sim.Roster.profile(sim,hiring,s.candidate+i)
+				if s.get("v2",false):
+					note("№%d   /   %d лет   /   %s"%[candidate.file,candidate.age,sim.HR.RANKS[candidate.qualification-1]],GOLD)
 				note("%s  •  квалификация %d\n%s\nДопуск %d  /  класс %s  /  смена %d"%[candidate.name,candidate.qualification,candidate.specialty,candidate.clearance,candidate.class_id,candidate.shift+1])
 				action("Нанять  •  "+money(C.STAFF[hiring][3]),func(): done(sim.Roster.hire(sim,hiring,i),"staff"))
 			action("Назад",open_menu.bind("staff"))
 		"staff":
+			if s.get("v2",false): note("Койки  %d / %d"%[s.residents,s.beds],RED if s.beds<s.residents else GOLD)
 			for role in C.STAFF:
 				if role!="mtf":
 					staff_line(role)
@@ -487,6 +494,11 @@ func content(key):
 						action("№%d   %s   /   %s" % [z,sim.ops.O.DEPTS[sim.ops.sector(sim,p)],"Открыть" if sim.blocked(p) else "Закрыть"],command.bind("lock",z),GOLD)
 			for line in s.log:
 				note(line)
+
+func cycle_recruit(role,n):
+	if n>=maxi(1,sim.slots[role]): sim.s.recruit.erase(role)
+	else: sim.s.recruit[role]=n+1
+	open_menu("hire")
 
 func staff_line(role):
 	if role in sim.Site.DEPT and sim.s.get("v2",false):
@@ -733,7 +745,7 @@ func identity():
 	if a.has("specialty"):
 		note("%s  /  смена %d\nКвалификация %d   •   опыт %d"%[a.specialty,a.shift+1,a.qualification,a.experience],ICE,14)
 	note("СОСТОЯНИЕ",GOLD,13)
-	for key in ["hp","hunger","fatigue","stress","hygiene"]:
+	for key in ["hp","hunger","fatigue","stress"]+([] if sim.s.get("v2",false) else ["hygiene"]):
 		if key not in a: continue
 		var bar_row=row()
 		var icon=TextureRect.new()

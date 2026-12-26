@@ -1,5 +1,6 @@
 extends RefCounted
 
+const HR=preload("res://scripts/personnel.gd")
 const Site=preload("res://data/site.gd")
 const Planning=preload("res://scripts/planning.gd")
 const Access=preload("res://scripts/access.gd")
