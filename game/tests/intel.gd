@@ -1,7 +1,7 @@
 extends SceneTree
 func _initialize():
 	var m=preload("res://scripts/sim.gd").new()
-	m.start_foundation()
+	m.start_preview()
 	m.unlimited=true
 	m.rng.seed=71
 	for k in ["isd","raisa","archive"]:
@@ -20,7 +20,7 @@ func _initialize():
 	var high=m.s.temporary
 	m.advance(12)
 	assert(high>0 and m.s.temporary<high)
-	m.start_foundation()
+	m.start_preview()
 	m.unlimited=true
 	for kind in ["isd","dorm","holding","interrogation"]:
 		assert(not m.install(Vector2i(m.cells.size()-11,0),kind))

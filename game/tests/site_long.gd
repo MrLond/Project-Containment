@@ -3,7 +3,7 @@ const Save=preload("res://scripts/save.gd")
 const SLOT="res://../.tools/long2.bin"
 func _initialize():
 	var m=preload("res://scripts/sim.gd").new()
-	m.start_foundation()
+	m.start_preview()
 	m.rng.seed=912
 	var orders=m.Planning
 	var point=Vector2i(6,0)

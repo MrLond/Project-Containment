@@ -1,7 +1,7 @@
 extends SceneTree
 func _initialize():
 	var m=preload("res://scripts/sim.gd").new()
-	m.start_foundation()
+	m.start_preview()
 	m.rng.seed=1228
 	m.s.auto=false
 	assert(not m.install(Vector2i(-6,0),"isd"))

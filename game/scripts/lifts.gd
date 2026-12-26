@@ -18,6 +18,7 @@ func rebuild(m):
 			var t=m.s.study
 			if t.stage==1:
 				t.stage=0
+	calls.clear()
 	shafts.clear()
 	var cars={}
 	for p in m.cells:
@@ -151,6 +152,8 @@ func tick(m):
 			var c=m.s.lifts[shafts[a.pos]]
 			if c.phase=="exit":
 				a.pos=a.next
+				if m.s.get("study",{}).get("porter")==a.id:
+					m.s.study.parcel=a.pos
 				a.progress=0.0
 				a.erase("ride")
 			else:

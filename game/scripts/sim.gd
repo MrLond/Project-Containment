@@ -69,6 +69,9 @@ func start_site():
 	restored.emit()
 
 func start_foundation():
+	start_preview()
+
+func start_preview():
 	reset()
 	s.v2=true
 	unlimited=true

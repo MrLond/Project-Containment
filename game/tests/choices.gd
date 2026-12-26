@@ -1,7 +1,7 @@
 extends SceneTree
 func _initialize():
 	var m=preload("res://scripts/sim.gd").new()
-	m.start_foundation()
+	m.start_preview()
 	var origin=Vector2i(2,0)
 	var goal=Vector2i(2,1)
 	assert(m.step(origin,goal)==goal)
@@ -36,7 +36,7 @@ func _initialize():
 		if walker.pos==Vector2i(-3,1): climbed=true
 		if walker.pos==goal: break
 	assert(climbed and hall and walker.pos==goal and not walker.has("ride"))
-	m.start_foundation()
+	m.start_preview()
 	m.unlimited=true
 	for k in ["barracks","hall","vault"]:
 		assert(not m.install(Vector2i(m.cells.size()-11,0),k))
@@ -54,7 +54,7 @@ func _initialize():
 		if trt.goal==Vector2i(8,0) and trt.pos.x>=7 and trt.working: reacted=true
 		if not m.s.events: break
 	assert(reacted and not m.s.events)
-	m.start_foundation()
+	m.start_preview()
 	var g=Vector2i(1,0)
 	m.ops.Services.damage(m,Vector2i(1,1),2)
 	m.Infra.power(m)

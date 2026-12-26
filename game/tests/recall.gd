@@ -5,7 +5,7 @@ const SLOT="res://../.tools/recall2.bin"
 func _initialize():
 	for target in [1,3,5]:
 		var m=preload("res://scripts/sim.gd").new()
-		m.start_foundation()
+		m.start_preview()
 		m.unlimited=true
 		m.rng.seed=46
 		for row in [["research",6],["lab",7],["control",8],["hall",9],["vault",10]]:

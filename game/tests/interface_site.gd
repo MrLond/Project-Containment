@@ -13,7 +13,7 @@ func snap(file):
 func run():
 	game=preload("res://scenes/game.tscn").instantiate()
 	game.testing=true
-	game.sim.start_foundation()
+	game.sim.start_preview()
 	root.add_child(game)
 	await process_frame
 	game.start(true)

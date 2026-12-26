@@ -5,7 +5,7 @@ const SLOT="res://../.tools/parcel.bin"
 
 func _initialize():
 	var m=Sim.new()
-	m.start_foundation()
+	m.start_preview()
 	m.unlimited=true
 	for k in ["research","lab","vault","testlab"]:
 		assert(not m.install(Vector2i(6+["research","lab","vault","testlab"].find(k),0),k))

@@ -2,7 +2,7 @@ extends SceneTree
 # No direct room placement or budget override. Reproduce the guide as a player.
 func _initialize():
 	var m=preload("res://scripts/sim.gd").new()
-	m.start_foundation()
+	m.start_preview()
 	m.rng.seed=1234
 	for i in 3:
 		var p=Vector2i(6+i,0)

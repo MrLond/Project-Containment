@@ -111,7 +111,7 @@ static func vitals(m,d):
 				d.Services.harm(m,a,1,"Условия содержания")
 			if a.hp>0 and d.health(m,a)==1 and (m.s.tasks.get(a.id,{}).get("type","")!="patient" or not m.s.tasks[a.id].target):
 				d.Services.harm(m,a,O.BLEED,"Без медицинской помощи")
-		if a.hp<=0 and a.role=="d":
+		if a.hp<=0 and a.role=="d" and not a.has("ride"):
 			if not a.get("dead",false):
 				loss(m,a,a.get("cause","Прочее"))
 				m.s.stats.deaths+=1

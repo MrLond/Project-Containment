@@ -7,7 +7,7 @@ func _initialize():
 func run():
 	var game=Game.instantiate()
 	game.testing=true
-	game.sim.start_foundation()
+	game.sim.start_preview()
 	root.add_child(game)
 	await process_frame
 	var m=game.sim

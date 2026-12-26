@@ -3,7 +3,7 @@ const Sim=preload("res://scripts/sim.gd")
 func _initialize():
 	for id in ["012","018","871"]:
 		var m=Sim.new()
-		m.start_foundation()
+		m.start_preview()
 		m.unlimited=true
 		m.s.auto=false
 		m.rng.seed=74 if id!="012" else 101

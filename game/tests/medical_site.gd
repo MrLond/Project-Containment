@@ -1,7 +1,7 @@
 extends SceneTree
 func _initialize():
 	var m=preload("res://scripts/sim.gd").new()
-	m.start_foundation()
+	m.start_preview()
 	m.unlimited=true
 	for k in ["medical","clinic","ward","morgue","quarantine"]:
 		assert(not m.install(Vector2i(m.cells.size()-11,0),k))

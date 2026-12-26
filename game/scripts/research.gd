@@ -119,6 +119,11 @@ static func recover(m,d,t):
 	t.elapsed+=maxf(0,s.time-t.get("previous",s.time))
 	t.previous=s.time
 	var a=d.people.get(t.porter)
+	if not a and t.porter:
+		for passenger in s.people:
+			if passenger.id==t.porter and passenger.has("ride"):
+				t.reason="Дождитесь высадки из кабины"
+				return
 	if not a or a.hp<=0:
 		t.porter=0
 		a=null

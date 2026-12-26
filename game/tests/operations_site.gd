@@ -4,7 +4,7 @@ const Save=preload("res://scripts/save.gd")
 const SLOT="res://../.tools/crisis2.bin"
 func _initialize():
 	var m=Sim.new()
-	m.start_foundation()
+	m.start_preview()
 	m.rng.seed=1444
 	m.unlimited=true
 	m.s.auto=false

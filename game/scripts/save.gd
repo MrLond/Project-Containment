@@ -1,10 +1,11 @@
 extends RefCounted
 
-const VERSION = 6
-const CORE_SLOT="user://site-core-v2.bin"
+const VERSION = 7
+const CORE_SLOT="user://site-alpha.bin"
 
 static func continue_game():
 	var state=restore(CORE_SLOT)
+	if state==null: state=restore("user://site-core-v2.bin")
 	if state==null: state=restore("user://site-core-v1.bin")
 	return state if state!=null else restore()
 
@@ -14,7 +15,7 @@ static func read(path: String):
 	var f = FileAccess.open(path,FileAccess.READ)
 	if not f or f.get_length() < 40 or f.get_length() > 16000000:
 		return null
-	if f.get_32() not in [1,2,3,4,5,VERSION]:
+	if f.get_32() not in [1,2,3,4,5,6,VERSION]:
 		return null
 	var digest = f.get_buffer(32)
 	var data = f.get_buffer(f.get_length()-36)
@@ -47,6 +48,24 @@ static func valid_site(s:Dictionary)->bool:
 		if not a is Dictionary or not a.has_all(["id","role","pos","next"]) or a.id in ids: return false
 		if a.pos not in s.rooms or a.next not in s.rooms: return false
 		ids[a.id]=true
+	if s.get("alpha",false):
+		var seen={}
+		for key in ["people","away","veterans"]:
+			if not s.get(key) is Array: return false
+			for a in s[key]:
+				if not a is Dictionary or not a.has("id") or a.id in seen: return false
+				seen[a.id]=true
+		var passengers={}
+		for car in s.lifts.values():
+			for uid in car.riders:
+				if uid in passengers or uid not in seen: return false
+				passengers[uid]=true
+		for a in s.people:
+			if a.has("ride")!=(a.id in passengers): return false
+		if s.study.get("carrying",false):
+			if s.study.get("id") not in items: return false
+			if s.study.get("porter",0) not in seen and s.study.get("parcel") not in s.rooms: return false
+		if not s.get("campaign") or not s.get("ledger") is Array: return false
 	for task in s.tasks.values():
 		if not task is Dictionary or not task.has_all(["type","place"]): return false
 	return true

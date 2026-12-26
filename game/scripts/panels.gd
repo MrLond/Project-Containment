@@ -162,6 +162,7 @@ func start(fresh):
 	var state = Save.continue_game() if not fresh else null
 	if fresh:
 		if testing and not sim.s.get("v2",false): sim.start_site()
+		elif testing and not sim.s.get("alpha",false): sim.start_preview()
 		else: sim.start_foundation()
 	elif state != null:
 		sim.restore(state)

@@ -1,7 +1,7 @@
 extends SceneTree
 func _initialize():
 	var m=preload("res://scripts/sim.gd").new()
-	m.start_foundation()
+	m.start_preview()
 	m.unlimited=true
 	assert(not m.install(Vector2i(6,0),"armory"))
 	assert(not m.install(Vector2i(7,0),"gate"))

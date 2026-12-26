@@ -2,7 +2,7 @@ extends SceneTree
 const Sim=preload("res://scripts/sim.gd")
 func _initialize():
 	var m=Sim.new()
-	m.start_foundation()
+	m.start_preview()
 	var s=m.s
 	assert(s.beds==6 and s.residents==4 and m.counts.engineer==1 and s.grid.load<s.grid.main)
 	assert(m.Roster.hire(m,"science",0))
@@ -21,7 +21,7 @@ func _initialize():
 	assert(not m.demolish(Vector2i(-2,1)))
 	m.account()
 	assert(s.beds==0 and s.people.size()==6)
-	m.start_foundation()
+	m.start_preview()
 	s=m.s
 	var p=Vector2i(6,0)
 	assert(not m.build(p,"lab"))
