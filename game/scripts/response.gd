@@ -190,7 +190,7 @@ static func respond(m,a):
 			a.shot = 0.24
 		else:
 			a.working = true
-		var hit = m.C.STAFF[a.role][6]*(1+0.3*s.training[0])
+		var hit = m.C.STAFF[a.role][6]*(1+0.15*a.get("gear",0))*(1+0.3*s.training[0])
 		if target.has("hp"):
 			target.hp -= hit
 		else:

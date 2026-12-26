@@ -10,6 +10,7 @@ var jobs={}
 var facilities={}
 const Research=preload("res://scripts/research.gd")
 const Security=preload("res://scripts/security.gd")
+const Custody=preload("res://scripts/custody.gd")
 const Medicine=preload("res://scripts/medicine.gd")
 const Services=preload("res://scripts/services.gd")
 var dirty=true
@@ -154,6 +155,7 @@ func plan(m):
 	if m.s.get("v2",false): Medicine.plan(m,self)
 	if m.s.get("core",false):
 		m.Infra.plan(m,self)
+		if m.s.get("v2",false): Custody.plan(m,self)
 		m.Roster.plan(m,self)
 	for a in civilians:
 		if a.role in ["doctor","engineer"]:
@@ -183,6 +185,7 @@ func execute(m,a):
 		Services.perform(m,self,a,j)
 		if m.s.get("core",false):
 			m.Roster.perform(m,self,a,j)
+			if j.type=="issue": Custody.equip(m,a)
 			if j.type=="feeding":
 				m.s.rooms[a.pos].fed=m.s.time
 				a.returning=true

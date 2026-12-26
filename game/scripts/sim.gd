@@ -135,6 +135,7 @@ func tick():
 			if s.get("v2",false):
 				HR.update(self)
 				Logistics.tick(self)
+				ops.Custody.update(self)
 			Infra.power(self)
 			Foundation.orders(self)
 			Containment.check(self)

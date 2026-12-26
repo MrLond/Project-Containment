@@ -52,6 +52,7 @@ static func start(m,d,id):
 	var c=O.PROTOCOLS[id]
 	if s.get("knowledge",{}).get(id,0)>=2:
 		return "Исследования завершены"
+	if c[2] and s.get("unrest",0)>=d.Custody.REFUSE: return "Отказ класса D • недовольство"
 	var p=m.locate(id)
 	if not eligible(m,d,p) or s.rooms[p].wear or id in s.stolen or s.rooms[p].level<c[10]:
 		return "Нет доступа к камере"

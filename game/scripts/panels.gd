@@ -483,6 +483,9 @@ func content(key):
 		"control":
 			if s.has("grid"):
 				note(sim.Foundation.dashboard(sim),GOLD)
+			if s.get("v2",false):
+				note("Недовольство класса D   %.0f%%"%s.get("unrest",0))
+				if sim.controls: action("Открыть все секторы" if s.locked else "Закрыть все секторы",lock_all)
 			action("Оценка и журнал",open_menu.bind("journal"),GOLD)
 			if not sim.controls:
 				if s.alert:
@@ -590,6 +593,16 @@ func order_line(id):
 
 func train_line(i):
 	action(["Вооружение","Защита","Скорость"][i]+"   %d/3" % sim.s.training[i],func(): done(sim.Response.train(sim,i),"staff"))
+
+func lock_all():
+	var opening=not sim.s.locked.is_empty()
+	var visited={}
+	for r in sim.s.rooms.values():
+		if r.zone and r.zone not in visited and sim.s.locked.has(r.zone)==opening:
+			visited[r.zone]=true
+			var issue=sim.Response.command(sim,"lock",r.zone)
+			if issue: sim.ops.log_event(sim,issue)
+	open_menu("control")
 
 func command(key,zone=0):
 	done(sim.Response.command(sim,key,zone),"control")
