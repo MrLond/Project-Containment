@@ -7,6 +7,9 @@ const Save = preload("res://scripts/save.gd")
 const Inspect=preload("res://scripts/inspection.gd")
 var live: Label
 var person_id=0
+var difficulty="Standard"
+var custom_rules=[2200,70,100,100,100]
+var world_number=1234
 var hiring=""
 var moving_plan=null
 var floors=1
@@ -163,7 +166,7 @@ func start(fresh):
 	if fresh:
 		if testing and not sim.s.get("v2",false): sim.start_site()
 		elif testing and not sim.s.get("alpha",false): sim.start_preview()
-		else: sim.start_foundation()
+		else: sim.start_foundation(world_number,difficulty,custom_rules)
 	elif state != null:
 		sim.restore(state)
 		sim.enable_core()
@@ -295,8 +298,9 @@ func content(key):
 				note(report)
 		"start","system":
 			if key == "start":
-				note("VISUAL   /   1.0",GOLD)
-				action("Продолжить",start.bind(false))
+				note("ALPHA   /   УЗЕЛ 07",GOLD)
+				if Save.continue_game()!=null: action("Продолжить",start.bind(false))
+				elif FileAccess.file_exists(Save.CORE_SLOT): note("Сохранение повреждено или несовместимо",RED)
 			else:
 				action("Сохранить",func(): call("save_game"))
 				action("Загрузить",start.bind(false))
@@ -343,8 +347,20 @@ func content(key):
 			note("Прожито дней    %d\nМаксимум    %s\nПолучено SCP    %d\nНарушений    %d\nПотери    %d\nОтражено штурмов    %d" % [sim.day()-1,money(s.stats.peak),s.stats.acquired,s.stats.breaches,s.stats.deaths,s.stats.defended],Color.WHITE,18)
 			action("Новая партия",ask_new)
 		"new":
-			note("Текущая партия будет заменена.")
-			action("Начать заново",start.bind(true),RED)
+			note("Новая партия заменит активный слот альфы.")
+			for k in sim.Rules.MODES:
+				action(("✓  " if k==difficulty else "")+k,func(): difficulty=k; open_menu("new"))
+			var values=custom_rules if difficulty=="Custom" else sim.Rules.MODES[difficulty]
+			for i in 5:
+				var desc=["Финансирование $/д","Доверие O5","Внешний риск %","Стройка %","Помощь %"][i]+"   "+str(values[i])
+				if difficulty=="Custom":
+					action(desc+"   +",func():
+						custom_rules[i]+=[200,10,20,10,25][i]
+						if custom_rules[i]>[3500,100,200,160,200][i]: custom_rules[i]=[1100,30,20,60,25][i]
+						open_menu("new"))
+				else: note(desc)
+			action("Код старта   %d  ·  сменить"%world_number,func(): world_number=randi_range(1,999999); open_menu("new"))
+			action("Начать партию",start.bind(true),GOLD)
 			action("Назад",cancel_new)
 		"build":
 			if s.has("grid"):
@@ -523,6 +539,7 @@ func content(key):
 			cutoff_text = note("",GOLD)
 			update_finances()
 		"control":
+			if s.get("alpha",false): note(sim.Campaign.readiness(sim))
 			if s.has("grid"):
 				note(sim.Foundation.dashboard(sim),GOLD)
 			if s.get("v2",false):
@@ -832,6 +849,10 @@ func identity():
 	button(actions,"Следовать",look_at_agent.bind(true),GOLD)
 	if a.has("specialty"):
 		note("%s  /  смена %d\nКвалификация %d   •   опыт %d"%[a.specialty,a.shift+1,a.qualification,a.experience],ICE,14)
+	if a.has("traits"):
+		note(" · ".join(a.traits))
+		note("Интеллект %d • дисциплина %d\nЛояльность %d • подготовка %d\nСтойкость %d • недовольство %d%%\nОклад $%d • связи %d"%[a.intellect,a.discipline,a.loyalty,a.fitness,a.composure,a.discontent,sim.People.pay(sim,a),a.bonds.size()])
+		for stamp in sim.s.records.get(a.id,{}).get("history",[]).slice(-4): note("%d с • %s"%stamp,ICE,14)
 	note("СОСТОЯНИЕ",GOLD,13)
 	for key in ["hp","hunger","fatigue","stress"]+([] if sim.s.get("v2",false) else ["hygiene"]):
 		if key not in a: continue

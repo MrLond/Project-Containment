@@ -1,5 +1,8 @@
 extends RefCounted
 
+const Rules=preload("res://data/alpha.gd")
+const People=preload("res://scripts/people.gd")
+const Campaign=preload("res://scripts/campaign.gd")
 const Perimeter=preload("res://scripts/perimeter.gd")
 const Relations=preload("res://scripts/relations.gd")
 const Intel=preload("res://scripts/intelligence.gd")

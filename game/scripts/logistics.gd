@@ -44,9 +44,24 @@ static func tick(m):
 			s.paper=0.0
 			s.cash+=REPORT
 			m.ops.log_event(m,"AD • принят отчёт +$%d"%REPORT)
+	if s.get("alpha",false):
+		var filters={}
+		for p in facilities.get("vent",[]):
+			if p in s.rooms: filters[s.rooms[p].zone]=true
+		var highest=0.0
+		for p in m.cells:
+			var r=s.rooms[p]
+			r.filtered=r.zone in filters or (0 in filters and not m.blocked(p))
+			r.dirt=clampf(r.get("dirt",0.0)+0.04+int(r.broken)*0.45,0,100)
+			r.air=clampf(r.get("air",0.0)+(1 if not r.filtered else -2)+int(p in m.danger)*3,0,100)
+			highest=maxf(highest,r.air)
+		s.air=highest
+		for a in s.people:
+			var room=s.rooms[a.pos]
+			if room.air>40 or room.dirt>70: a.stress=minf(100,a.stress+0.7)
 	var load=s.residents+s.events.size()*12-8-20*facilities.get("vent",[]).size()
-	s.air=clampf(s.air+clampf(load*0.04,-1,1),0,100)
-	if s.air>40:
+	if not s.get("alpha",false): s.air=clampf(s.air+clampf(load*0.04,-1,1),0,100)
+	if s.air>40 and not s.get("alpha",false):
 		for a in s.people: a.stress=minf(100,a.stress+s.air/200)
 	for key in s.stock:
 		var amount=s.stock[key]

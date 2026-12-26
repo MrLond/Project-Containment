@@ -151,6 +151,7 @@ func tick(m):
 func plan(m):
 	Security.plan(m,self)
 	Services.patients(m,self)
+	if m.s.get("alpha",false): m.People.shifts(m,self)
 	if m.s.get("v2",false): m.Intel.detain(m,self)
 	Research.plan(m,self)
 	if m.s.get("core",false):

@@ -83,6 +83,10 @@ static func loss(m,a,cause):
 	if s.study.get("carrying",false) and s.study.porter==a.id:
 		s.study.parcel=a.pos
 		s.study.porter=0
+	if s.get("alpha",false):
+		m.People.register(s,a,"Погиб • "+cause)
+		for peer in s.people:
+			if peer.get("bonds",{}).get(a.id,0)>2: peer.stress=minf(100,peer.stress+25)
 	s.audit[cause]=s.audit.get(cause,0)+1
 	if a.role=="d" and cause!="Эксперимент":
 		s.violations+=1

@@ -10,7 +10,7 @@ var slots := {}
 func account():
 	research = 0
 	if s.get("v2",false): HR.census(self)
-	income = C.BASE
+	income = s.rules[0] if s.get("alpha",false) else C.BASE
 	expense = 0
 	wages = 0
 	for role in C.STAFF:
@@ -34,7 +34,7 @@ func account():
 				income+=preload("res://data/core.gd").ADMIN
 			if a.working and a.role=="service":
 				expense-=preload("res://data/core.gd").SAVINGS
-			wages += C.STAFF[a.role][2]
+			wages += People.pay(self,a) if s.get("alpha",false) else C.STAFF[a.role][2]
 			if a.role in ["science","d"] and a.id in s.get("study",{}).get("members",[]) and a.working and s.get("study",{}).get("stage",-1)==3 and a.pos in s.rooms and not blocked(a.pos):
 				var r = s.rooms[s.study.home]
 				if r.scp and not r.broken and r.scp not in s.events and r.scp not in s.stolen:
@@ -84,6 +84,11 @@ func staff(role, add = true) -> String:
 		var a = s.people[i]
 		if a.role == role and not a.temp and not blocked(a.pos) and not a.has("ride") and a.id not in s.get("cases",{}):
 			if s.get("study",{}).get("porter")==a.id and s.study.get("carrying",false): return "Дождитесь возврата контейнера"
+			if s.get("alpha",false):
+				if a.role=="d": return "Используйте перевод группы"
+				a.leaving=true
+				self.ops.dirty=true
+				return ""
 			s.people.remove_at(i)
 			if s.has("tasks"):
 				s.tasks.erase(a.id)

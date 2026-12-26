@@ -21,6 +21,7 @@ static func travel(m, a, speed: float,safe=false):
 			a.facing = signi(q.x-a.pos.x)
 	if a.get("specialty","")=="Логистика" and not safe:
 		speed*=1.08
+	if m.s.get("alpha",false) and not safe: speed*=0.9+a.get("fitness",50)/500.0
 	var fast = m.s.rooms[a.pos].level
 	a.progress += m.STEP*speed*(1.0+0.12*(fast-1))
 	if a.progress >= 1:

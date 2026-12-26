@@ -17,6 +17,7 @@ static func census(m):
 	s.merge({"recruit":{},"round":0,"admin_work":0,"screens":{}})
 
 static func pool(m):
+	if m.s.get("alpha",false) and not m.s.admin_work: return 1
 	return 3 if not m.s.get("v2",false) else mini(3,2+m.s.admin_work)
 
 static func update(m):
@@ -33,9 +34,9 @@ static func update(m):
 		s.cohort.clear()
 	if int(s.time)%10 or s.alert: return
 	for role in s.recruit:
-		if m.counts[role]>=s.recruit[role] or s.cash-m.C.STAFF[role][3]<AUTO_FLOOR: continue
+		if m.counts[role]>=s.recruit[role] or s.cash-m.C.STAFF[role][3]<s.get("recruit_floor",AUTO_FLOOR): continue
 		for i in pool(m):
-			if m.Roster.profile(m,role,s.candidate+i).qualification>=MIN_RANK:
+			if m.Roster.profile(m,role,s.candidate+i).qualification>=s.get("min_rank",MIN_RANK):
 				if not m.Roster.hire(m,role,i):
 					m.ops.log_event(m,"Автонаём • "+role)
 				break
@@ -49,14 +50,16 @@ static func training(m,d,a):
 
 static func learn(m,a):
 	a.working=true
-	a.course=a.get("course",0.0)+m.STEP*m.s.rooms[a.pos].level
+	a.course=a.get("course",0.0)+m.STEP*m.s.rooms[a.pos].level*(0.6+a.get("intellect",50)/125.0)
 	if a.course>=COURSE:
 		a.course=0.0
 		a.qualification=mini(4,a.qualification+1)
+		if m.s.get("alpha",false): m.People.register(m.s,a,"Повышение на курсе")
 		m.ops.dirty=true
 		m.ops.log_event(m,"№%d • "%a.id+RANKS[a.qualification-1])
 
 static func performance(m,a):
 	var needs=maxf(a.hunger,maxf(a.fatigue,a.stress))
 	var space=0.7 if m.s.beds<m.s.residents or m.slots[a.role]<m.counts[a.role] else 1.0
-	return space*clampf(1.0-(needs-60)/100,0.6,1.0)
+	var bonus=m.Rules.TRAIT_GAIN*(1 if "Трудолюбие" in a.get("traits",[]) else -1 if "Лень" in a.get("traits",[]) else 0)
+	return (1+bonus)*space*clampf(1.0-(needs-60)/100,0.6,1.0)

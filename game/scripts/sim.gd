@@ -68,8 +68,8 @@ func start_site():
 	s.people.back().clearance=4
 	restored.emit()
 
-func start_foundation():
-	start_preview()
+func start_foundation(number=-1,mode="Standard",custom=[],pool=Rules.POOL):
+	Campaign.begin(self,randi() if number<0 else number,mode,custom,pool)
 
 func start_preview():
 	reset()
@@ -116,7 +116,7 @@ func enable_core():
 		s.people.append(engineer)
 	ops.init(self)
 	Infra.power(self)
-	Foundation.issue(self)
+	if not s.get("alpha",false): Foundation.issue(self)
 	account()
 
 func day() -> int:
@@ -136,6 +136,7 @@ func tick():
 		if s.get("core",false):
 			Roster.vitals(self)
 			if s.get("v2",false):
+				if s.get("alpha",false): People.update(self)
 				HR.update(self)
 				Logistics.tick(self)
 				ops.Custody.update(self)

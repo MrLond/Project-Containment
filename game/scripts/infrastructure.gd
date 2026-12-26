@@ -89,9 +89,9 @@ static func volume(p,width,height):
 
 static func queue(m,p,kind,width=1,upgrade=false,height=1):
 	var s=m.s
-	var price=m.C.ROOMS[kind][1]*width*height
+	var price=roundi(m.C.ROOMS[kind][1]*width*height*(m.s.rules[3]/100.0 if m.s.get("alpha",false) else 1.0))
 	if not upgrade:
-		var error=validate(m,p,kind,width,height)
+		var error=validate(m,p,kind,width,height,s.get("alpha",false))
 		if error: return error
 	else:
 		var r=s.rooms[p]
@@ -163,7 +163,7 @@ static func perform(m,a,j):
 		# The price was reserved at placement. Recheck boundaries before committing.
 		var balance=s.cash
 		s.cash=maxf(0,balance)+order.price
-		var err=m.check(p,order.kind)
+		var err=m.check(p,order.kind,s.get("alpha",false))
 		if err:
 			s.cash=balance
 			order.status=err
@@ -174,6 +174,7 @@ static func perform(m,a,j):
 				cancel(m,p)
 				m.ops.log_event(m,"Изменились границы стройки • возврат средств")
 				return
+		s.cash+=m.C.ROOMS[order.kind][1]*order.cells.size()
 		for q in order.cells:
 			m.install(q,order.kind)
 			if q!=p and order.kind!="vault":
@@ -183,6 +184,7 @@ static func perform(m,a,j):
 			s.rooms[p].height=order.get("height",1)
 			m.rebuild()
 		s.cash=balance
+	m.People.award(m,a,12,"Стройка")
 	s.built=s.get("built",0)+1
 	m.ops.log_event(m,"Готово • "+m.C.ROOMS[order.kind][0])
 	s.projects.erase(p)

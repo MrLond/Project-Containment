@@ -46,7 +46,7 @@ func _ready():
 		toggle_section()
 	elif not testing:
 		frame_site()
-	if not testing and Save.continue_game() != null:
+	if not testing:
 		open_menu("start")
 	else:
 		message("Выберите сотрудника, чтобы следовать за ним" if touch_ui() else "F6   Разрез 2.5D     •     R   Исследования     •     F2   Обзор     •     F4   Слои     •     H   Скрыть панели")
@@ -230,7 +230,7 @@ func save_game(show = true):
 func _notification(what):
 	if what in [NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_WM_CLOSE_REQUEST]:
 		frozen = true
-		if is_node_ready() and (page != "new" or previous != "start"):
+		if is_node_ready() and (page != "new" and page!="start"):
 			save_game(false)
 		view.touches.clear()
 	elif what in [NOTIFICATION_APPLICATION_RESUMED,NOTIFICATION_APPLICATION_FOCUS_IN]:

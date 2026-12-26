@@ -62,6 +62,16 @@ static func electronic(r):
 
 static func permission(m,a,p,task):
 	var r=m.s.rooms[p]
+	if m.s.get("alpha",false):
+		var job=m.s.tasks.get(a.id,{})
+		if job.get("place")!=p or job.get("type")!=task or m.blocked(p) and a.pos!=p: return false
+		if task=="exit": return p==Vector2i.ZERO
+		if task=="shift" and a.role=="service": return not r.scp and r.kind not in ["armory","archive","block"]
+		if task in ["test","delivery","escort","care","repair","project","rescue","patient","evac","feeding","detain"]: return true
+		if r.scp and task=="shift":
+			var index=0 if a.role=="keeper" else 1
+			return a.role in ["keeper","guard"] and a.clearance>=m.Rules.RIGHTS[r.scp][index]
+		if r.kind=="archive" and a.role not in ["isd","raisa"]: return false
 	if task in ["detain","repair","project","care","rescue","patient","evac","escort","feeding"]: return true
 	if a.role=="d" and task=="test": return true
 	return a.get("clearance",0)>=r.access and (electronic(r) or r.kind not in m.C.CLASSES+["vault","gate"])

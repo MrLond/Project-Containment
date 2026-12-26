@@ -31,6 +31,7 @@ static func harm(m,a,value,cause):
 	var h=m.ops.health(m,a)
 	a.hp-=value
 	a.cause=cause
+	if m.s.get("alpha",false) and not a.temp and h!=m.ops.health(m,a): m.People.register(m.s,a,cause)
 	if m.ops.health(m,a)!=h:
 		m.ops.dirty=true
 		if a.hp>0:
@@ -119,9 +120,10 @@ static func perform(m,d,a,j):
 		if b.hp>0 and d.arrived(b,a.pos) and m.s.rooms[a.pos].kind in ["clinic","ward","quarantine"] and not m.s.rooms[a.pos].broken:
 			a.working=true
 			if not m.Logistics.use(m,"medical",m.STEP,j): return
-			b.hp=minf(d.maximum(m,b),b.hp+O.HEAL*m.STEP)
+			b.hp=minf(d.maximum(m,b),b.hp+O.HEAL*m.STEP*(1+m.Rules.TRAIT_GAIN*int("Эмпатия" in a.get("traits",[]))))
 			if d.health(m,b)==4:
 				b.erase("carrier")
+				m.People.award(m,a,10,"Лечение")
 				d.dirty=true
 				d.log_event(m,"Выписан №%d"%b.id)
 	elif j.type=="repair":
@@ -147,6 +149,7 @@ static func perform(m,d,a,j):
 			if r.has("structure"): r.structure=m.Planning.CAP[r.strength-1]
 			r.effort=0.0
 			r.service=m.s.time
+			m.People.award(m,a,5,"Ремонт")
 			d.dirty=true
 			m.rebuild(false)
 			m.account()

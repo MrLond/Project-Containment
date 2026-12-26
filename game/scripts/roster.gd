@@ -4,7 +4,9 @@ const K=preload("res://data/core.gd")
 static func profile(m,role,index):
 	var level=1+index%3
 	if m.s.get("v2",false) and m.s.get("admin_work",0)>0 and index%5==0: level=4
-	return {"file":index,"age":21+index*7%36,"name":K.NAMES[index%K.NAMES.size()]+" "+["А.","В.","С.","Д.","Е."][int(index/3.0)%5],"qualification":level,"specialty":K.SPECIALTIES[index%3],"clearance":mini(4,K.CLEARANCE.get(role,2)+int((level>=3 or role=="science" and m.s.get("v2",false) and index%2==0) and role!="d")),"class_id":"D" if role=="d" else "B" if role=="admin" else "C","experience":0.0,"expertise":{},"fatigue":0.0,"stress":0.0,"hunger":0.0,"hygiene":0.0,"shift":index%3}
+	var result={"file":index,"age":21+index*7%36,"name":K.NAMES[index%K.NAMES.size()]+" "+["А.","В.","С.","Д.","Е."][int(index/3.0)%5],"qualification":level,"specialty":K.SPECIALTIES[index%3],"clearance":mini(4,K.CLEARANCE.get(role,2)+int((level>=3 or role=="science" and m.s.get("v2",false) and index%2==0) and role!="d")),"class_id":"D" if role=="d" else "B" if role=="admin" else "C","experience":0.0,"expertise":{},"fatigue":0.0,"stress":0.0,"hunger":0.0,"hygiene":0.0,"shift":index%3}
+	if m.s.get("alpha",false): result.merge(m.People.details(m,role,index),true)
+	return result
 
 static func hire(m,role,index):
 	if role=="mtf" or role not in m.C.STAFF or index not in range(m.HR.pool(m)):
@@ -19,6 +21,7 @@ static func hire(m,role,index):
 		return result
 	var a=m.s.people.back()
 	a.merge(profile(m,role,m.s.candidate+index),true)
+	if m.s.get("alpha",false): m.People.register(m.s,a,"Найм")
 	if m.s.get("v2",false): m.Intel.intake(m,a)
 	m.s.candidate+=3
 	m.s.seed_state=m.rng.state
@@ -34,7 +37,7 @@ static func step(m,a):
 		if a.approach==0:
 			m.ops.dirty=true
 		return true
-	if a.working and m.s.tasks.get(a.id,{}).get("type") not in ["course","needs"]:
+	if not m.s.get("alpha",false) and a.working and m.s.tasks.get(a.id,{}).get("type") not in ["course","needs"]:
 		a.experience+=m.STEP
 		if m.s.get("v2",false) and a.qualification<5 and a.experience>=m.HR.XP[a.qualification]:
 			a.qualification+=1
@@ -68,6 +71,7 @@ static func plan(m,d):
 			if score<urgency:
 				continue
 			for p in d.facilities.get(need[0],[]):
+				if m.s.get("alpha",false) and m.s.rooms[p].dept=="block": continue
 				if d.used.get(p,0)<m.capacity(m.s.rooms[p]) and d.reachable(m,a.pos,p):
 					choice=key
 					dest=p
@@ -80,6 +84,13 @@ static func plan(m,d):
 			continue
 		elif a.role in ["service","admin","keeper","rapid","isd","raisa"]:
 			var p=a.home
+			if a.role=="service" and m.s.get("alpha",false):
+				var worst=0.0
+				for q in m.cells:
+					var dirt=m.s.rooms[q].get("dirt",0.0)
+					if dirt>worst and not m.s.rooms[q].scp and m.s.rooms[q].kind not in ["archive","armory","block"] and d.reachable(m,a.pos,q):
+						worst=dirt
+						p=q
 			if a.role=="keeper" and m.chambers:
 				var q=m.chambers[int(m.s.time/12.0)%m.chambers.size()]
 				if d.reachable(m,a.pos,q):
@@ -105,5 +116,6 @@ static func perform(m,d,a,j):
 			d.dirty=true
 	elif j.type=="shift":
 		a.working=a.role!="rapid" and m.s.rooms[a.pos].get("powered",true)
+		if a.working and a.role=="service" and m.s.get("alpha",false): m.s.rooms[a.pos].dirt=0.0
 		if a.working and a.role=="keeper":
 			m.s.rooms[a.pos].inspected=m.s.time
