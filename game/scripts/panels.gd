@@ -8,6 +8,7 @@ const Inspect=preload("res://scripts/inspection.gd")
 var live: Label
 var person_id=0
 var hiring=""
+var moving_plan=null
 var floors=1
 var span=1
 const TITLES = {"options":"Отображение","orders":"Распоряжения","hire":"Кандидаты","person":"Сотрудник","research":"Исследования","journal":"Сводка","dept":"Сектор","build":"Стройка","modules":"Модули","staff":"Персонал","scp":"Архив SCP","finance":"Финансы","control":"Управление","system":"Дирекция","start":"УЗЕЛ 07   /   Архив","new":"Новая партия","room":"Модуль","place":"Установка","remove":"Снос","end":"Связь потеряна","card":"Досье объекта","dev":"Отладка","credits":"Источники"}
@@ -182,7 +183,17 @@ func show_section(group):
 	section = group
 	open_menu("modules")
 
+func move_draft(pos):
+	var draft=sim.s.plans[pos]
+	moving_plan=pos
+	chosen=pos
+	span=draft.width
+	floors=draft.height
+	mode=draft.kind
+	open_menu("place")
+
 func prepare(kind):
+	moving_plan=null
 	floors=1
 	span=1
 	mode = kind
@@ -326,6 +337,15 @@ func content(key):
 		"build":
 			if s.has("grid"):
 				note(sim.Foundation.dashboard(sim),GOLD)
+			var plans=s.get("plans",{})
+			if plans:
+				action("Запустить все чертежи",func(): done(sim.Planning.activate(sim,plans.keys()),"build"))
+			for pos in plans:
+				var draft=plans[pos]
+				note("%s  %s  /  %s"%[C.ROOMS[draft.kind][0],pos,money(draft.cost)])
+				action("Заказать",func(): done(sim.Planning.activate(sim,[pos]),"build"))
+				action("Перенести",move_draft.bind(pos))
+				action("Убрать чертёж",func(): plans.erase(pos); open_menu("build"); view.queue_redraw())
 			for pos in s.get("projects",{}):
 				var job=s.projects[pos]
 				note("%s  %s  •  %d%%\n%s"%[C.ROOMS[job.kind][0],pos,100*job.work/job.duration,job.status])
@@ -359,7 +379,7 @@ func content(key):
 				note("Поставьте шлюз на границе. Камеры и коридоры одного класса образуют общую зону.")
 		"place":
 			var r = C.ROOMS[mode]
-			var error = sim.Infra.validate(sim,chosen,mode,span,floors) if s.get("core",false) else sim.check(chosen,mode)
+			var error = sim.Infra.validate(sim,chosen,mode,span,floors,s.get("v2",false),moving_plan) if s.get("core",false) else sim.check(chosen,mode)
 			if s.get("core",false) and mode not in ["gate","lift","stairs","hall","safe_hall","euclid_hall","keter_hall"]:
 				var sizes=row()
 				if s.get("v2",false):
@@ -380,7 +400,9 @@ func content(key):
 			note("%s   •   %s" % [r[0],money(r[1]*span*floors)],GOLD,19)
 			note(r[4]+"   /   $%d в день" % (r[2]*span))
 			note(error if error else "Позиция %d, %d подходит" % [chosen.x,chosen.y],RED if error else ICE)
-			action("Построить",func(): done(sim.build(chosen,mode,span,floors),"","Заказ принят"))
+			if s.get("v2",false):
+				action("Сохранить чертёж" if moving_plan==null else "Перенести сюда",func(): done(sim.Planning.draft(sim,chosen,mode,span,floors,moving_plan),"build","Чертёж сохранён"))
+			if moving_plan==null: action("Построить",func(): done(sim.build(chosen,mode,span,floors),"","Заказ принят"))
 			action("Другой модуль",open_menu.bind("modules"))
 		"room":
 			room_info()
@@ -503,6 +525,13 @@ func room_info():
 	live=note(live_text())
 	if sim.s.get("v2",false):
 		note("Сектор • "+sim.ops.O.DEPTS[r.dept])
+		if not r.has("parent") and r.kind!="entry":
+			var limit=sim.Planning.CAP[r.strength-1]
+			note("%s  %d/%d"%[sim.Planning.NAMES[r.strength-1],r.get("structure",limit),limit])
+			if r.strength<4:
+				action("Усилить   "+money(sim.Planning.COST[r.strength]*r.get("width",1)),func(): done(sim.Planning.change(sim,chosen,"strength"),"room"))
+			if r.kind not in ["lift","gate","stairs","vault"] and r.get("width",1)<8:
+				action("Расширить   "+money(d[1]*r.get("height",1)),func(): done(sim.Planning.change(sim,chosen,"extend"),"room"))
 		note("%s   /   допуск %d   /   АКБ %.0f с"%[sim.Access.type_of(sim,r),r.access,r.battery])
 	else: action("Изменить сектор",open_menu.bind("dept"))
 	if r.scp:

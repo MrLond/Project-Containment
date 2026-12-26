@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Planning=preload("res://scripts/planning.gd")
 const Access=preload("res://scripts/access.gd")
 const Infra=preload("res://scripts/infrastructure.gd")
 const C = preload("res://data/config.gd")
@@ -61,7 +62,9 @@ func rebuild(topology_changed=true):
 		if r.kind == "control" and not r.broken and r.get("powered",true):
 			controls += 1
 
-	if s.get("v2",false) and topology_changed: Access.sectors(self)
+	if s.get("v2",false) and topology_changed:
+		s.merge({"plans":{}})
+		Access.sectors(self)
 
 # One reverse BFS per destination and clearance. All actors reuse it.
 func step(src, goal, special = false, safe=false):

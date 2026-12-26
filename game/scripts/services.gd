@@ -1,8 +1,15 @@
 extends RefCounted
 const O=preload("res://data/operations.gd")
 
-static func damage(m,p,amount=1):
+static func damage(m,p,amount=1,impact="wear"):
 	var r=m.s.rooms[p]
+	if m.s.get("v2",false) and impact!="wear":
+		if impact in r.get("shields",[]): return
+		if impact=="physical":
+			var cap=m.Planning.CAP[r.strength-1]
+			r.structure=maxi(0,r.get("structure",cap)-amount*50)
+			if r.structure>0: return
+			amount=2
 	var before=r.wear
 	r.wear=mini(3,r.wear+amount)
 	r.broken=r.wear>=2
@@ -123,6 +130,7 @@ static func perform(m,d,a,j):
 				d.log_event(m,"Восстановлен модуль №%d"%r.id)
 			r.broken=false
 			r.wear=0
+			if r.has("structure"): r.structure=m.Planning.CAP[r.strength-1]
 			r.effort=0.0
 			r.service=m.s.time
 			d.dirty=true

@@ -67,6 +67,8 @@ static func validate(m,p,kind,width,height=1,free=false,ignore=null):
 	for q in volume(p,width,height):
 		if q.y<m.top_floor or q in m.s.rooms or q in m.upper or absi(q.x)>m.LIMIT.x:
 			return "Не хватает места"
+		for key in m.s.get("plans",{}):
+			if key!=ignore and q in m.s.plans[key].area: return "Зарезервировано чертежом"
 		for j in m.s.projects.values():
 			if q in j.get("area",j.cells):
 				return "Уже запланировано"
@@ -112,6 +114,9 @@ static func cancel(m,p):
 static func plan(m,d):
 	for p in m.s.projects:
 		var j=m.s.projects[p]
+		if j.upgrade and (m.s.rooms[p].broken or m.s.rooms[p].scp in m.s.events):
+			j.status="Ожидание безопасных условий"
+			continue
 		j.status="Тревога" if m.s.alert else "Нет доступного инженера или пути"
 		if p.y in m.s.hot:
 			j.status="Локальная тревога"
@@ -139,7 +144,10 @@ static func perform(m,a,j):
 	if order.work<order.duration:
 		return
 	if order.upgrade:
-		s.rooms[p].level+=1
+		var issue=m.Planning.finish(m,p,order)
+		if issue:
+			order.status=issue
+			return
 	else:
 		# The price was reserved at placement. Recheck boundaries before committing.
 		var balance=s.cash

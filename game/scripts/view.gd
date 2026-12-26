@@ -276,6 +276,12 @@ func _draw():
 				if ghost and not p in s.rooms:
 					draw_texture(art.tiles[ghost],base,Color(1,1,1,0.65))
 				draw_rect(box.grow(-1),Color("b2d994") if valid else Color("ef715e"),false,2)
+	for plan in s.get("plans",{}).values():
+		for q in plan.area:
+			if visible_at(q,a,b):
+				var area=Rect2(Vector2(q)*UNIT-Vector2(70,38),UNIT)
+				draw_rect(area,Color("578fc552"))
+				draw_rect(area.grow(-2),Color("86caff"),false,2)
 	for project in s.get("projects",{}).values():
 		for q in project.get("area",project.cells):
 			if visible_at(q,a,b):
