@@ -1,4 +1,12 @@
 extends RefCounted
+# method, template, width, height, structure, protection, portable
+const DESIGN={
+	"500":["STORAGE","vault",1,1,1,"",true],
+	"012":["STORAGE","vault",1,1,1,"cognitive",false],
+	"018":["STANDARD","safe",1,1,2,"lock",false],
+	"914":["SPECIALIZED","safe",3,2,2,"",false],
+	"871":["STANDARD","safe",2,1,1,"bio",false]
+}
 const GROUPS={
 	"admin": [
 		"office",

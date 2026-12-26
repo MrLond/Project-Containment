@@ -4,7 +4,7 @@ const K=preload("res://data/core.gd")
 static func profile(m,role,index):
 	var level=1+index%3
 	if m.s.get("v2",false) and m.s.get("admin_work",0)>0 and index%5==0: level=4
-	return {"file":index,"age":21+index*7%36,"name":K.NAMES[index%K.NAMES.size()]+" "+["А.","В.","С.","Д.","Е."][int(index/3.0)%5],"qualification":level,"specialty":K.SPECIALTIES[index%3],"clearance":mini(4,K.CLEARANCE.get(role,2)+int(level==3 and role!="d")),"class_id":"D" if role=="d" else "B" if role=="admin" else "C","experience":0.0,"expertise":{},"fatigue":0.0,"stress":0.0,"hunger":0.0,"hygiene":0.0,"shift":index%3}
+	return {"file":index,"age":21+index*7%36,"name":K.NAMES[index%K.NAMES.size()]+" "+["А.","В.","С.","Д.","Е."][int(index/3.0)%5],"qualification":level,"specialty":K.SPECIALTIES[index%3],"clearance":mini(4,K.CLEARANCE.get(role,2)+int((level>=3 or role=="science" and m.s.get("v2",false) and index%2==0) and role!="d")),"class_id":"D" if role=="d" else "B" if role=="admin" else "C","experience":0.0,"expertise":{},"fatigue":0.0,"stress":0.0,"hunger":0.0,"hygiene":0.0,"shift":index%3}
 
 static func hire(m,role,index):
 	if role=="mtf" or role not in m.C.STAFF or index not in range(m.HR.pool(m)):

@@ -183,6 +183,13 @@ func show_section(group):
 	section = group
 	open_menu("modules")
 
+func open_design(id):
+	var spec=sim.Site.DESIGN[id]
+	prepare(spec[1])
+	span=spec[2]
+	floors=spec[3]
+	open_menu("place")
+
 func move_draft(pos):
 	var draft=sim.s.plans[pos]
 	moving_plan=pos
@@ -445,7 +452,11 @@ func content(key):
 				note("%s ×%d  •  %s\nПодготовка %d с  /  %s\n%s"%[C.OBJECTS[id][0].to_upper(),req[1],req[4],maxi(0,ceili(order.due-s.time)),money(C.OBJECTS[id][2]),order.status])
 				if id=="871":
 					note("Обязательны видеонаблюдение на этаже и класс D.")
-				if id=="012":
+				if s.get("v2",false):
+					var spec=sim.Site.DESIGN[id]
+					note("%s • %d × %d • %s\n%s"%[spec[0],spec[2],spec[3],sim.Planning.NAMES[spec[4]-1],sim.Planning.SHIELDS.get(spec[5],"Стандартное оснащение")])
+					action("Проект • "+C.ROOMS[spec[1]][0],open_design.bind(id))
+				elif id=="012":
 					note("Допустима ячейка хранилища уровня 2.")
 				action("Открыть досье",card.bind(id))
 				if not order.accepted:
@@ -550,6 +561,10 @@ func room_info():
 			note("%s  %d/%d"%[sim.Planning.NAMES[r.strength-1],r.get("structure",limit),limit])
 			if r.strength<4:
 				action("Усилить   "+money(sim.Planning.COST[r.strength]*r.get("width",1)),func(): done(sim.Planning.change(sim,chosen,"strength"),"room"))
+			if r.kind in ["safe","vault"]:
+				for protection in ["cognitive","bio","lock"]:
+					if protection in r.get("shields",[]): note(sim.Planning.SHIELDS[protection]+" • установлено")
+					else: action(sim.Planning.SHIELDS[protection]+"   "+money(sim.Planning.SHIELD_COST),func(): done(sim.Planning.change(sim,chosen,protection),"room"))
 			if r.kind not in ["lift","gate","stairs","vault"] and r.get("width",1)<8:
 				action("Расширить   "+money(d[1]*r.get("height",1)),func(): done(sim.Planning.change(sim,chosen,"extend"),"room"))
 		note("%s   /   допуск %d   /   АКБ %.0f с"%[sim.Access.type_of(sim,r),r.access,r.battery])

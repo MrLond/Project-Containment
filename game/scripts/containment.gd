@@ -6,6 +6,8 @@ static func reason(m,p):
 	var id=r.scp
 	if r.broken:
 		return "Отказ оборудования"
+	if m.s.get("v2",false) and not m.Foundation.suitable(m,r,id):
+		return "Нарушены требования проекта • "+K.SUPPLY[id][4]
 	if K.SUPPLY[id][3] and not r.powered:
 		return "Нет питания • "+K.SUPPLY[id][4]
 	if r.wear and r.level==1:
@@ -25,9 +27,9 @@ static func check(m):
 	s.response=false
 	for p in m.cells:
 		var r=s.rooms[p]
-		if r.get("powered",true) and r.kind=="monitor":
+		if r.get("powered",true) and (r.kind=="monitor" or s.get("v2",false) and r.kind in ["checkpoint","control"]):
 			s.coverage[p.y]=true
-		if r.get("powered",true) and r.kind=="response":
+		if r.get("powered",true) and (r.kind=="response" or s.get("v2",false) and r.kind=="barracks"):
 			s.response=true
 	for p in m.chambers:
 		var r=s.rooms[p]

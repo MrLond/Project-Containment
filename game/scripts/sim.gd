@@ -87,6 +87,7 @@ func start_foundation():
 
 func start_overhaul():
 	start_site()
+	s.rooms[Vector2i(2,0)].kind="vault"
 	s.v2=true
 	rebuild()
 	account()

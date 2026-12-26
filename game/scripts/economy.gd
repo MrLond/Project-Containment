@@ -113,4 +113,5 @@ func acquire(id, target = NONE) -> String:
 			s.stats.acquired += 1
 			account()
 			return ""
+	if s.get("v2",false): return "Не готов проект • SCP-"+id
 	return "Нужна доступная камера "+data[0].to_upper()+" ×"+str(preload("res://data/core.gd").SUPPLY[id][1])

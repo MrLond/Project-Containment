@@ -32,7 +32,10 @@ static func orders(m):
 
 static func suitable(m,r,id):
 	var req=K.SUPPLY[id]
-	var good=(r.kind=="safe" if m.s.get("v2",false) else r.kind==m.C.OBJECTS[id][0]) or r.kind=="vault" and (id=="500" or id=="012" and r.level>=2)
+	if m.s.get("v2",false):
+		var design=m.Site.DESIGN[id]
+		return r.kind==design[1] and r.get("width",1)>=design[2] and r.get("height",1)>=design[3] and r.strength>=design[4] and (not design[5] or design[5] in r.get("shields",[])) and (not req[3] or r.get("powered",true))
+	var good=r.kind==m.C.OBJECTS[id][0] or r.kind=="vault" and (id=="500" or id=="012" and r.level>=2)
 	return good and r.get("width",1)>=req[1] and r.level>=req[2] and (not req[3] or r.get("powered",true))
 
 static func findings(m,id):

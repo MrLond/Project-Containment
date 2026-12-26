@@ -219,6 +219,7 @@ func _draw():
 				halo(p,base)
 				var alarm=p.y in s.get("hot",{}) or s.siren or s.alert or p in hazards or r.zone in zones
 				var id=r.scp if not r.scp in s.stolen else ""
+				if s.get("study",{}).get("carrying",false) and id==s.study.id: id=""
 				var key=id if id else r.kind
 				draw_texture(art.frames[key][r.id%2+int(alarm)*2],base)
 				if r.kind in ["generator","backup"]:
@@ -326,6 +327,8 @@ func _draw():
 	for unit in s.people:
 		if unit.hp>0 and (unit.has("ride") or visible_at(unit.pos,a,b)):
 			actor(unit)
+			if s.get("study",{}).get("carrying",false) and unit.id==s.study.porter:
+				item(s.study.id,motion.get_pose(sim,unit).at(motion.alpha)+Vector2(11,-12))
 	for f in motion.fallen:
 		if visible_at(Vector2i((f.pos/UNIT).round()),a,b):
 			figure(f.role,f.id,128+clampi(int((motion.clock-f.time)*10),0,5),f.pos)

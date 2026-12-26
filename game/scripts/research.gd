@@ -69,6 +69,8 @@ static func start(m,d,id):
 		if kind not in facilities:
 			return "Нужно помещение • "+m.C.ROOMS[kind][0]
 	var dest=facilities[c[3]] if c[4] else p
+	var portable=s.get("v2",false) and m.Site.DESIGN[id][6]
+	if portable: dest=facilities.get("testlab",facilities.lab)
 	var members=[]
 	var escort=0
 	var subject=0
@@ -93,6 +95,7 @@ static func start(m,d,id):
 			return "Нужен врач для контроля"
 		members.append(medic.id)
 	s.study={"id":id,"home":p,"site":dest,"lab":facilities.lab,"gear":facilities[c[3]],"members":members,"guard":escort,"subject":subject,"stage":0,"elapsed":0.0,"reason":"","wounded":false}
+	if portable: s.study.porter=members[0]
 	if "testlab" in facilities:
 		s.study.extra=facilities.testlab
 	s.priority=""
@@ -144,6 +147,7 @@ static func plan(m,d):
 			close(m,d,false,"Прервано • участник недоступен")
 			return
 		var muster=d.people[t.subject].home if t.subject in d.people else t.lab
+		if t.has("porter"): muster=t.home
 		var p=muster if t.stage in [0,5] else a.home if t.stage==6 else t.site
 		if not d.reachable(m,a.pos,p):
 			close(m,d,false,"Прервано • путь закрыт")
@@ -192,5 +196,8 @@ static func plan(m,d):
 	if t.stage==6:
 		close(m,d,true,c[11]+(" • травма" if t.wounded else ""))
 		return
+	if t.has("porter"):
+		if t.stage==0: t.carrying=true
+		if t.stage==5: t.carrying=false
 	t.stage+=1
 	t.elapsed=0.0
