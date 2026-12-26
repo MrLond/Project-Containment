@@ -307,7 +307,7 @@ func content(key):
 			if key == "system":
 				action("Авторы",open_menu.bind("credits"))
 			note("Стройте камеры рядом со шлюзом. Выберите камеру и запросите объект. Для нового этажа соедините два лифта по вертикали.")
-			note("WASD / мышь — камера, колесо — масштаб. Пробел — пауза, 1–3 — скорость. B / P / R / F / C — стройка, персонал, исследования, финансы, управление. F5 — сохранить.")
+			note("WASD / мышь — камера, колесо — масштаб. Пробел — пауза, 1–3 — скорость. B / P / R / F / C — стройка, персонал, исследования, финансы, управление. F5 — сохранить. F6 — экспериментальный разрез. Стройка открывается в 2D.")
 		"credits":
 			var f = FileAccess.open("res://ATTRIBUTION.md",FileAccess.READ)
 			if f:
@@ -359,7 +359,7 @@ func content(key):
 				note("%s  %s  /  %s"%[C.ROOMS[draft.kind][0],pos,money(draft.cost)])
 				action("Заказать",func(): done(sim.Planning.activate(sim,[pos]),"build"))
 				action("Перенести",move_draft.bind(pos))
-				action("Убрать чертёж",func(): plans.erase(pos); open_menu("build"); view.queue_redraw())
+				action("Убрать чертёж",func(): sim.Planning.discard(sim,pos); open_menu("build"); view.queue_redraw())
 			for pos in s.get("projects",{}):
 				var job=s.projects[pos]
 				note("%s  %s  •  %d%%\n%s"%[C.ROOMS[job.kind][0],pos,100*job.work/job.duration,job.status])

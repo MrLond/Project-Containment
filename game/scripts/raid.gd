@@ -33,12 +33,15 @@ static func launch(m):
 	Inc.log_event(m,"Повстанцы Хаоса на подходе к КПП")
 	return ""
 
+static func on_site(s,id):
+	return not (s.get("study",{}).get("carrying",false) and s.study.id==id)
+
 static func choose(m,pos):
 	var best = m.NONE
 	var value = 0
 	for p in m.chambers:
 		var id = m.s.rooms[p].scp
-		if not id or id in m.s.stolen or id in m.s.events or m.step(pos,p)==m.NONE:
+		if not id or not on_site(m.s,id) or id in m.s.stolen or id in m.s.events or m.step(pos,p)==m.NONE:
 			continue
 		if m.C.OBJECTS[id][2] > value:
 			value = m.C.OBJECTS[id][2]
@@ -85,7 +88,7 @@ static func tick(m):
 			continue
 		if not a.retreat and (a.goal == a.pos or m.step(a.pos,a.goal)==m.NONE or s.rooms[a.goal].scp in s.stolen):
 			var id = s.rooms[a.pos].scp
-			if id and id not in s.events and id not in s.stolen:
+			if id and on_site(s,id) and id not in s.events and id not in s.stolen:
 				a.loot = id
 				s.stolen[id] = true
 				m.account()

@@ -28,7 +28,16 @@ static func close(m,d,success,reason):
 	s.completed=s.get("completed",0)+int(success)
 	s.failed=s.get("failed",0)+int(not success)
 	d.log_event(m,result)
-	s.study={}
+	if not success and t.get("carrying",false) and t.id not in s.stolen:
+		# Keep a single chain of custody while releasing the staff and lab reservations.
+		t.recall=true
+		t.stage=5
+		t.elapsed=0.0
+		t.members=[]
+		t.reason="Возврат после отмены"
+		d.dirty=true
+	else:
+		s.study={}
 	s.retry=s.time+O.RETRY
 	s.delay=reason
 	m.account()
@@ -104,6 +113,46 @@ static func start(m,d,id):
 	d.log_event(m,"Начат протокол SCP-"+id)
 	return ""
 
+static func recover(m,d,t):
+	var s=m.s
+	t.members=[]
+	t.elapsed+=maxf(0,s.time-t.get("previous",s.time))
+	t.previous=s.time
+	var a=d.people.get(t.porter)
+	if not a or a.hp<=0:
+		t.porter=0
+		a=null
+	if not eligible(m,d,t.home) or t.id in s.events or t.id in s.stolen:
+		t.reason="Ожидается безопасный доступ к хранилищу"
+		return
+	if a and (a.id in d.jobs or d.health(m,a)!=4):
+		t.reason="Курьер занят или ранен"
+		if not a.has("ride") and a.pos==a.next:
+			t.parcel=a.pos
+			t.porter=0
+		return
+	if not a:
+		a=d.pick(m,"science",t.parcel,[],m.K.CLEAR[t.id])
+		if not a:
+			t.reason="Нужен свободный курьер с допуском"
+			return
+		if d.arrived(a,t.parcel):
+			t.porter=a.id
+	var goal=t.home if t.porter else t.parcel
+	if not d.reachable(m,a.pos,goal):
+		t.reason="Нет безопасного пути возврата"
+		return
+	if t.porter and d.arrived(a,t.home) and a.get("depth",0)>=1:
+		d.log_event(m,"Возвращён SCP-"+t.id+" после отмены")
+		s.study={}
+		s.retry=s.time+O.RETRY
+		s.delay="Объект возвращён"
+		d.dirty=true
+		return
+	t.members=[a.id]
+	t.reason="Возврат в хранилище" if t.porter else "Забрать контейнер"
+	d.assign(a,"test",goal,t.reason,t.id)
+
 static func plan(m,d):
 	var s=m.s
 	if not s.study and s.time>=s.retry and not s.alert:
@@ -122,6 +171,13 @@ static func plan(m,d):
 	if not s.study:
 		return
 	var t=s.study
+	if t.get("carrying",false):
+		var carrier=d.people.get(t.porter)
+		if carrier: t.parcel=carrier.pos
+		elif not t.has("parcel"): t.parcel=t.site
+	if t.get("recall",false):
+		recover(m,d,t)
+		return
 	var c=O.PROTOCOLS[t.id]
 	if s.alert or t.id in s.events or t.id in s.stolen:
 		close(m,d,false,"Прервано • тревога или ЧС")
@@ -144,6 +200,8 @@ static func plan(m,d):
 			close(m,d,false,"Прервано • потеря участника")
 			return
 		if t.stage>=5 and uid==t.get("victim",0):
+			continue
+		if t.stage>=5 and a.role=="doctor" and t.wounded and d.jobs.get(uid,{}).get("type")=="care":
 			continue
 		if uid in d.jobs or d.health(m,a)<4 or not eligible(m,d,a.home):
 			close(m,d,false,"Прервано • участник недоступен")
@@ -199,7 +257,9 @@ static func plan(m,d):
 		close(m,d,true,c[11]+(" • травма" if t.wounded else ""))
 		return
 	if t.has("porter"):
-		if t.stage==0: t.carrying=true
+		if t.stage==0:
+			t.carrying=true
+			t.parcel=t.home
 		if t.stage==5: t.carrying=false
 	t.stage+=1
 	t.elapsed=0.0

@@ -1,6 +1,7 @@
 extends RefCounted
 const PRICES={"food":6,"medical":14,"technical":18,"research":24}
 const GOODS={"food":"Питание","medical":"Медицина","technical":"Техника","research":"Наука"}
+const SHOP_RATE=1.2
 const BASE=12
 const STORE=18
 const DELAY=14
@@ -32,6 +33,7 @@ static func tick(m):
 	var facilities=m.ops.facilities
 	s.storage=BASE
 	for p in facilities.get("warehouse",[]):
+		if p not in s.rooms or s.rooms[p].kind!="warehouse": continue
 		s.storage+=STORE*m.capacity(s.rooms[p])
 	var bonus=1+0.1*mini(3,facilities.get("server",[]).size())
 	var pending=s.stats.acquired+s.get("completed",0)+s.stats.defended+s.get("built",0)

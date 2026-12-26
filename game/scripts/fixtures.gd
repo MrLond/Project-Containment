@@ -333,7 +333,7 @@ func overlay(p,b,r,alarm):
 			if r.wear: ink=BRASS if r.wear==1 else WARN
 		3:
 			if r.zone:
-				tag=sim.sector(r.kind).to_upper()+" %02d"%r.zone
+				tag=(r.dept if sim.s.get("v2",false) else sim.sector(r.kind)).to_upper()+" %02d"%r.zone
 				ink=art.accent(sim.sector(r.kind))
 		4: tag="%d чел."%population.get(p,0)
 		5:

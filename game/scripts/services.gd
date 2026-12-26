@@ -136,7 +136,8 @@ static func perform(m,d,a,j):
 			return
 		a.working=true
 		if not m.Logistics.use(m,"technical",m.STEP/3,j): return
-		r.effort=r.get("effort",0.0)+m.STEP
+		var tools=m.s.get("v2",false) and not d.facilities.get("shop",[]).is_empty()
+		r.effort=r.get("effort",0.0)+m.STEP*(m.Logistics.SHOP_RATE if tools else 1.0)
 		if r.effort>=O.REPAIR_TIME*maxi(1,r.wear):
 			m.s.cash-=price
 			if r.broken:

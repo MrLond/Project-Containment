@@ -21,6 +21,7 @@ static func hire(m,role,index):
 	a.merge(profile(m,role,m.s.candidate+index),true)
 	if m.s.get("v2",false): m.Intel.intake(m,a)
 	m.s.candidate+=3
+	m.s.seed_state=m.rng.state
 	a.pos=Vector2i.ZERO
 	a.next=a.pos
 	a.approach=K.INTAKE

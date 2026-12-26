@@ -17,6 +17,13 @@ func _initialize():
 		if m.s.rooms[patient.pos].kind=="ward": seen=true
 		if patient.hp==m.ops.maximum(m,patient): break
 	assert(seen and patient.hp==m.ops.maximum(m,patient))
+	m.ops.Services.harm(m,patient,15,"Нарушение содержания")
+	var isolated=false
+	for i in 600:
+		m.tick()
+		if m.s.rooms[patient.pos].kind=="quarantine": isolated=true
+		if patient.hp==m.ops.maximum(m,patient): break
+	assert(isolated and patient.hp==m.ops.maximum(m,patient))
 	m.ops.Services.harm(m,patient,500,"Травма")
 	m.advance(1)
 	assert(m.s.bodies.has(patient.id))
@@ -27,5 +34,5 @@ func _initialize():
 			stored=true
 			break
 	assert(stored)
-	print("PASS triage, ward and physical transfer to morgue")
+	print("PASS triage, ward, quarantine and physical transfer to morgue")
 	quit()

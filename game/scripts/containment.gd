@@ -100,6 +100,9 @@ static func watch(m,d):
 	if present>=2:
 		m.s.rooms[p].staffed=m.s.time
 	var escort=1 if m.s.study and m.s.study.id=="914" else 0
+	if m.s.get("v2",false) and escort:
+		var guard=d.people.get(m.s.study.guard)
+		if not guard or not d.arrived(guard,p): escort=0
 	for i in 2-escort:
 		var a=d.pick(m,"guard",p)
 		if a:

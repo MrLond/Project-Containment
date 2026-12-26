@@ -27,12 +27,16 @@ func init(m):
 		r.erase("watch")
 		r.merge({"wear":2 if r.broken else 0,"service":m.s.time})
 	dirty=true
+	facilities.clear()
 	used.clear()
 	unsafe.clear()
 	m.danger={}
 	people.clear()
 	for a in m.s.people:
 		people[a.id]=a
+	for uid in m.s.tasks.keys():
+		if uid not in people or m.s.tasks[uid].get("place") not in m.s.rooms:
+			m.s.tasks.erase(uid)
 
 func sector(m,p):
 	var r=m.s.rooms[p]

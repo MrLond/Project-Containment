@@ -56,9 +56,6 @@ func install(p,kind) -> String:
 func cost(r) -> int:
 	return int(C.ROOMS[r.kind][1]*r.get("width",1)*r.level*0.5)
 
-func capacity(r) -> int:
-	return 0 if r.has("parent") else C.ROOMS[r.kind][3]*r.get("width",1)*(1 if r.kind in C.CLASSES else r.level)
-
 func upgrade(p) -> String:
 	var r = s.rooms[p]
 	if r.level >= 3 or r.kind == "entry" or r.broken:
@@ -73,6 +70,7 @@ func upgrade(p) -> String:
 
 func demolish(p) -> String:
 	if p not in s.rooms: return "Выберите основание"
+	if p==s.get("study",{}).get("parcel"): return "Дождитесь возврата предмета"
 	for b in s.get("bodies",{}).values():
 		if b.pos==p: return "Дождитесь вывоза погибших"
 	var r = s.rooms[p]

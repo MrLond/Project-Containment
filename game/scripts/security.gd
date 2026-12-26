@@ -80,6 +80,9 @@ static func prisoner(m,d,a):
 static func loss(m,a,cause):
 	var s=m.s
 	if s.get("v2",false): m.ops.Medicine.loss(m,a)
+	if s.study.get("carrying",false) and s.study.porter==a.id:
+		s.study.parcel=a.pos
+		s.study.porter=0
 	s.audit[cause]=s.audit.get(cause,0)+1
 	if a.role=="d" and cause!="Эксперимент":
 		s.violations+=1

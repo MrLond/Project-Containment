@@ -34,7 +34,7 @@ static func sectors(m):
 			zone=mini(zone,room.id)
 			locked=locked or room.zone in m.s.locked
 			var weight=ORDER.find(category(m,room))
-			if weight!=7 or Vector2i.ZERO not in group: rank=maxi(rank,weight)
+			rank=maxi(rank,weight)
 			for q in m.links[p]:
 				if m.s.rooms[q].kind=="gate":
 					bounded=true

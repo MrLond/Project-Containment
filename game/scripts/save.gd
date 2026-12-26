@@ -21,9 +21,35 @@ static func read(path: String):
 	if digest != hash_bytes(data):
 		return null
 	var state = bytes_to_var(data)
-	if not state is Dictionary or not state.get("rooms",{}).has(Vector2i.ZERO):
+	if not state is Dictionary or not state.get("rooms") is Dictionary or Vector2i.ZERO not in state.rooms:
+		return null
+	if state.get("v2",false) and not valid_site(state):
 		return null
 	return state
+
+# A valid checksum alone can't detect duplicate entities or dangling cell references.
+static func valid_site(s:Dictionary)->bool:
+	for key in ["projects","plans","tasks","lifts","study","events","stock"]:
+		if not s.get(key) is Dictionary: return false
+	if not s.get("people") is Array: return false
+	var ids={}
+	var items={}
+	for p in s.rooms:
+		var r=s.rooms[p]
+		if not p is Vector2i or not r is Dictionary or not r.has_all(["id","kind","scp"]) or r.id in ids: return false
+		ids[r.id]=true
+		if r.scp:
+			if r.scp in items: return false
+			items[r.scp]=true
+		if r.has("parent") and (r.parent==p or r.parent not in s.rooms): return false
+	if s.rooms[Vector2i.ZERO].kind!="entry": return false
+	for a in s.people:
+		if not a is Dictionary or not a.has_all(["id","role","pos","next"]) or a.id in ids: return false
+		if a.pos not in s.rooms or a.next not in s.rooms: return false
+		ids[a.id]=true
+	for task in s.tasks.values():
+		if not task is Dictionary or not task.has_all(["type","place"]): return false
+	return true
 
 static func hash_bytes(bytes):
 	var ctx = HashingContext.new()

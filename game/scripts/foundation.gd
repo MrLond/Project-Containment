@@ -4,6 +4,7 @@ const FINDINGS={"500":["Условия хранения","Учёт выдачи"
 
 static func issue(m):
 	for id in m.C.OBJECTS:
+		if id in m.s.get("credited",{}): continue
 		if m.locate(id)==m.NONE and id not in m.s.orders:
 			m.s.orders[id]={"field":id in ["012","871"],"mandatory":id=="018","due":m.s.time+K.DEADLINE,"accepted":false,"late":false,"status":"Ожидает решения"}
 

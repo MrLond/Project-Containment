@@ -1,3 +1,31 @@
+# Продолжение · overhaul-2.0
+
+Этап 15, рабочая предварительная версия. Последняя контрольная точка отмечена локальной меткой overhaul-2.0-preview, исходный коммит c2f10b2. Ветка overhaul-2.0. Сохраните пользовательские изменения game/project.godot вне коммитов. Копии исходного состояния в .tools/pre2-project.godot и .tools/pre2.patch. Сборки в build не удалять. Не публиковать.
+
+Читайте [статус](DEV_STATUS.md), [план](IMPLEMENTATION_PLAN_2.0.md), [архитектуру](ARCHITECTURE.md), [справку](docs/OVERHAUL_2.0.md) и [замеры](docs/TESTS_2.0.md). Рабочие изменения в data/site.gd и scripts. Модули planning, access, personnel, logistics, medicine, custody, intelligence, relations и perimeter расширяют общую модель. Section и section_* обслуживают экспериментальную сцену. В tests/run.ps1 добавлены интеграционные сценарии. Список изменений относительно исходной версии доступен командой ниже.
+
+Проверены 45 скриптов и запуск в Godot, графические сцены, Windows exe, 30 игровых суток, первый результат пяти объектов и контрольные сохранения. Исправлены возврат при отклонённом сносе, устаревшие ссылки на склад, повторные распоряжения после продажи и восстановление доступа через шлюз. При 500 NPC отдельные кадры дольше 16,67 мс.
+
+В tests/recall.gd проверены отмена перевозки на пути к лаборатории и обратно, потеря курьера, загрузка, смена исполнителя и физическая сдача без научного результата. В choices проверены передвижение через служебный проход, лестницы, работа TRT без дежурного СБ.
+
+**Первый следующий шаг** — расширить tests/site_long.gd прогоном смешанных профессий при блокировках, ЧС и восстановлении питания. Вести в тесте время последней смены цели, позиции и этапа. Отделить штатный простой от зависания. Проверить возврат контейнера при потере носителя в лифте. Далее уточнить отображение составных модулей, испытать 2.5D на длительных нагрузках с реальными задачами. Сохранять F6 и 2D до решения владельца.
+
+Команды из корня проекта в PowerShell
+
+```powershell
+git diff --name-status c2f10b2..overhaul-2.0-preview -- game
+$engine = '.\.tools\engine\Godot_v4.8-stable_win64_console.exe'
+& $engine --path game
+& $engine --path game -- --section
+& .\game\tests\run.ps1
+& $engine --path game --resolution 1280x720 --disable-vsync --script res://tests/benchmark_site.gd
+& $engine --headless --path game --export-release Windows ../build/ProjectContainment-Overhaul-2.0.exe
+```
+
+---
+
+Архив предыдущего этапа
+
 # Актуальная ветка Core Rework 1.0
 
 Сначала см. [DEV_STATUS.md](DEV_STATUS.md), [GDD.md](GDD.md) и [ARCHITECTURE.md](ARCHITECTURE.md). Windows-сборка в ../build/ProjectContainment-Core-1.0.exe. Для отката сохранены backup/pre-core-v1-71683cc и старая сборка 7. Старый слот не перезаписывается.

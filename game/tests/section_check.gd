@@ -12,6 +12,13 @@ func capture(file):
 		assert(img.save_png("res://../build/"+file+".png")==OK)
 
 func run():
+	var track=preload("res://scripts/section_path.gd")
+	assert(track.flight(0)==Vector2.ZERO and track.flight(1).is_equal_approx(Vector2(0,1)))
+	var previous=track.flight(0)
+	for i in range(1,101):
+		var sample=track.flight(i/100.0)
+		assert(sample.y>=previous.y and sample.distance_to(previous)<0.28)
+		previous=sample
 	game=preload("res://scenes/game.tscn").instantiate()
 	game.testing=true
 	root.add_child(game)

@@ -14,6 +14,9 @@ static func draft(m,p,kind,width,height,source=null):
 	plans[p]={"kind":kind,"width":width,"height":height,"area":m.Infra.volume(p,width,height),"cost":m.C.ROOMS[kind][1]*width*height}
 	return ""
 
+static func discard(m,p):
+	m.s.plans.erase(p)
+
 static func activate(m,positions):
 	var issues=[]
 	for p in positions:

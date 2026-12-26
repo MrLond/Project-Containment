@@ -2,18 +2,18 @@ extends RefCounted
 const COATS={"isd":"424050","raisa":"756763","science":"e3e9e9","engineer":"c68b3d","doctor":"60b7b1","guard":"364a5b","rapid":"283744","raid":"6b7149","d":"d57532","keeper":"84978d","service":"7394aa","admin":"484757","mtf":"282f31"}
 var frames={}
 
-func pose(a,p,t,alpha,dz):
-	var walking=p.cycles>0 or dz
+func pose(a,p,t,path):
+	var walking=path.gait_speed>0.08 and path.rest==0
 	var act=1 if walking else p.act
 	if p.mode in [40,41]: act=110
 	if p.hit>t: act=122
-	var frame=int(fposmod(p.phase+p.cycles*alpha,1)*12) if p.cycles else int(t*16)%12 if dz else int(t*5+a.id)%6
-	var key=[a.role,a.id%4,act,frame,p.running,p.limp]
+	var frame=int(path.gait*12)%12 if walking else int(t*5+a.id)%6
+	var key=[a.role,a.id%4,act,frame,p.running,p.limp,path.held]
 	if not frames.has(key):
-		frames[key]=paint(a.role,a.id%4,act,frame,p.running,p.limp)
+		frames[key]=paint(a.role,a.id%4,act,frame,p.running,p.limp,path.held)
 	return frames[key]
 
-func paint(role,n,act,frame,run,limp):
+func paint(role,n,act,frame,run,limp,held):
 	var color=COATS.get(role,"546477")
 	var skin=["be805b","ebbc93","945d46","dfac83"][n]
 	var hair=["352b27","573d2e","252629","917354"][n]
@@ -47,10 +47,14 @@ func paint(role,n,act,frame,run,limp):
 	if armed:
 		svg+='<path d="M25 49h25v34H25Z" fill="#202830"/><path d="M28 60h19m-19 7h19" stroke="#5c696a" stroke-width="4"/>'
 		svg+='<path d="M35 60 L90 %d" stroke="#161a20" stroke-width="8"/>'%(56 if act==110 else 83)
-	var hand=41-int(u*22) if walk else 75 if act or armed else 48
-	var y=88-absf(u)*7 if walk else 58 if act==110 else 76+u*7 if act else 91+u
+	var hand=72 if held else 41-int(u*22) if walk else 75 if act or armed else 48
+	var y=68 if held else 88-absf(u)*7 if walk else 58 if act==110 else 76+u*7 if act else 91+u
 	svg+='<path d="M36 53 L%d %d L%d %d" fill="none" stroke="#192633" stroke-width="17"/><path d="M36 53 L%d %d L%d %d" fill="none" stroke="#%s" stroke-width="13"/><circle cx="%d" cy="%d" r="6" fill="#%s"/>'%[32+(hand-40)*0.24,y-9,hand,y,32+(hand-40)*0.24,y-9,hand,y,color,hand+3,y,skin]
+	if held: svg+='<rect x="58" y="46" width="32" height="21" rx="3" fill="#795949" stroke="#293137" stroke-width="2"/><path d="M66 46v20m15-20v20" stroke="#cfc6ac" stroke-width="3"/>'
 	if role=="doctor": svg+='<path d="M35 55v12m-6-6h12" stroke="#fff" stroke-width="4"/>'
+	if act==80: svg+='<path d="M53 80h35l-5 6H58Z" fill="#b3babc"/><path d="M62 79h13" stroke="#be7840" stroke-width="4"/>'
+	if act==98: svg+='<rect x="60" y="69" width="26" height="19" rx="3" fill="#973f31"/><path d="M73 72v12m-6-6h12" stroke="#fff" stroke-width="4"/>'
+	if act==74: svg+='<path d="M61 78l4-25 19 4-4 25Z" fill="#ecdfbf"/><path d="M67 61l12 2m-13 2l12 2" stroke="#565653" stroke-width="1.5"/>'
 	if act==68: svg+='<path d="M75 %d l10 -18" stroke="#52575a" stroke-width="6"/>'%y
 	if limp or act==122: svg+='<path d="M27 55l13 4" stroke="#9e4031" stroke-width="7"/>'
 	var img=Image.new()

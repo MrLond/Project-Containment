@@ -9,6 +9,7 @@ static func log_event(m,text):
 static func breach(m,id,cause="Ручной запуск"):
 
 	var p = m.locate(id)
+	if m.s.get("study",{}).get("carrying",false) and id==m.s.study.id: return "Контейнер в пути"
 	if p == m.NONE or id in m.s.events or id in m.s.stolen:
 		return "Объект недоступен"
 	m.s.events[id] = {"id":id,"cause":cause,"pos":p,"home":p,"prev":m.NONE,"age":0.0,"delay":1.5,"amount":float(m.C.OBJECTS[id][7]),"spread":[p]}

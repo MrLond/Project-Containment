@@ -82,7 +82,8 @@ func staff(role, add = true) -> String:
 		return "Нужно свободное место • "+C.ROOMS[Site.home(self,role)][0]
 	for i in range(s.people.size()-1,-1,-1):
 		var a = s.people[i]
-		if a.role == role and not a.temp and not blocked(a.pos):
+		if a.role == role and not a.temp and not blocked(a.pos) and not a.has("ride") and a.id not in s.get("cases",{}):
+			if s.get("study",{}).get("porter")==a.id and s.study.get("carrying",false): return "Дождитесь возврата контейнера"
 			s.people.remove_at(i)
 			if s.has("tasks"):
 				s.tasks.erase(a.id)

@@ -46,6 +46,14 @@ func terminal(x,y,z):
 	for i in 4:
 		part(x+0.12+i*0.08,y-0.07,z+0.1,0.05,0.1+i%3*0.08,0.01,"8db8ca")
 
+func fan():
+	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 6:
+		part(0,0,0,0.105,1.56,0.054,"839798",0,i*PI/6)
+	var rotor=mesh.commit()
+	mesh.clear()
+	return rotor
+
 func bay(node,r,stairs_up):
 	parent=node
 	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -57,7 +65,7 @@ func bay(node,r,stairs_up):
 	part(0,-0.16,1.31,8,0.07,0.04,"828787")
 	part(0,h-0.67,-1.85,8,0.16,6.15,STEEL)
 	for x in 8:
-		part(x-3.5,1.85,-4.85,0.988,h-0.8,0.3,["7d898e","939d9d","899599"][(x+r.id)%3])
+		part(x-3.5,(h-0.8)*0.5,-4.85,0.988,h-0.8,0.3,["7d898e","939d9d","899599"][(x+r.id)%3])
 		part(x-3.5,0.04,0.99,0.8,0.01,0.07,HAZARD)
 	part(0,1,-4.65,8,2,0.15,"555e64")
 	part(0,2.08,-4.65,8,0.17,0.16,accent)
@@ -74,7 +82,7 @@ func bay(node,r,stairs_up):
 		part(x,h-0.95,-1.5,0.1,0.36,1,TRIM)
 	part(0,h-1.07,-0.77,7.6,0.32,0.21,"27323a")
 	part(0,h-1.23,-0.65,7.6,0.045,0.05,accent)
-	label_at(-2.05,h-1.06,-0.64,"%03d   /   %s"%[r.id,k.to_upper()],WHITE,0.235)
+	label_at(-2.05,h-1.06,-0.64,"%03d   /   %s"%[r.id,"CELL" if k=="safe" else k.to_upper()],WHITE,0.235)
 	for i in 12:
 		part(2+i*0.13,h-1.07,-0.64,0.07,0.18,0.03,"4f5759")
 	part(0,h-0.87,-2.9,3,0.15,0.42,"efffff")
@@ -103,12 +111,12 @@ func bay(node,r,stairs_up):
 	mesh.clear()
 
 func fit(k,c,r):
+	if preload("res://scripts/section_fittings.gd").furnish(self,k,r): return
 	if k in ["generator","backup"]:
 		for x in [0.0,2.17]:
 			part(x,1.18,-3,2,2.35,1.7,"4f625e")
 			part(x,1.27,-2.1,1.8,0.32,1.8,TRIM,2,PI/2)
-			for i in 8:
-				part(x,1.27,-1.9,0.12,1.58,0.08,"728381",0,i*PI/8)
+
 			part(x,1.27,-1.8,0.46,0.15,0.46,c,2,PI/2)
 			part(x,2.77,-3,0.56,0.96,0.56,STEEL,1)
 			part(x,0.23,-2.12,2,0.16,0.23,c)
@@ -134,8 +142,7 @@ func fit(k,c,r):
 		part(1,1.13,-2.6,1.53,0.05,1.3,TRIM)
 		if r.scp:
 			label_at(1,2,-3.8,"SCP   /   "+r.scp,WHITE,0.34)
-			part(1,1.33,-2.5,0.37,0.36,0.37,"e1c6ac",1)
-			part(1,1.49,-2.5,0.4,0.08,0.4,"8f5040",1)
+			preload("res://scripts/section_fittings.gd").specimen(self,r.scp)
 	elif k not in ["hall","gate"]:
 		part(1.1,0.94,-2.34,4.64,0.11,1.2,WHITE)
 		for x in [-0.68,2.86]:

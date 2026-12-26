@@ -330,6 +330,8 @@ func _draw():
 			actor(unit)
 			if s.get("study",{}).get("carrying",false) and unit.id==s.study.porter:
 				item(s.study.id,motion.get_pose(sim,unit).at(motion.alpha)+Vector2(11,-12))
+	if s.get("study",{}).get("carrying",false) and not s.study.porter:
+		item(s.study.id,Vector2(s.study.parcel)*UNIT+Vector2(0,20))
 	for uid in s.get("bodies",{}):
 		var body=s.bodies[uid]
 		if not body.stored and visible_at(body.pos,a,b):

@@ -35,7 +35,7 @@ static func power(m):
 				left-=r.draw
 			if r.get("powered",true)!=online:
 				changed=true
-				routing=routing or r.kind=="lift"
+				routing=routing or r.kind in ["lift","gate"]
 			r.powered=online
 	for p in m.cells:
 		var r=s.rooms[p]

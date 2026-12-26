@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Узел 07 · Сравнение проекций</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:2vw 3vw 8vw;background:#0d141b;color:#e1e9e9;max-width:1540px;font:16px/1.48 "Segoe UI",sans-serif}header,section{display:flex;align-items:center;justify-content:space-between;gap:14px}small,b{font:600 14px Consolas,monospace;letter-spacing:1.6px;color:#93dac4}h1{font-size:clamp(22px,3vw,42px);margin:8px 0}p{color:#acbdc6}a{color:#e2c697;text-decoration:none}img{display:block;width:100%;height:auto}figure{position:relative;margin:16px 0;border:1px solid #495961;--split:50%}figure img+img{position:absolute;inset:0;clip-path:inset(0 0 0 var(--split))}figure i{position:absolute;left:var(--split);background:#edd08d;width:2px;inset-block:0;pointer-events:none}figure input{position:absolute;inset:0;width:100%;height:100%;opacity:0.01;cursor:ew-resize;touch-action:pan-y}figure:focus-within{outline:2px solid #edd08d}button{background:#1b2c37;color:white;border:1px solid #465961;padding:11px 15px;cursor:pointer;font:inherit}button:hover,button:focus{background:#264959}section{flex-wrap:wrap}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:22px}main a:first-child{grid-column:1/-1}main img{margin:6px 0;border:1px solid #334951}h2{font-weight:500;margin-top:40px}header{border-bottom:1px solid #314550;padding-bottom:14px}
+</style>
+<header><small>УЗЕЛ 07 &nbsp; / &nbsp; 2.0</small><a href="OVERHAUL_2.0.html">Справка директора ↗</a></header>
+<h1>Один комплекс в двух проекциях</h1>
+<section><button onclick="move(100)">Только 2D</button><button onclick="move(50)">Сравнить</button><button onclick="move(0)">Только 2.5D</button></section>
+<figure id="compare"><img src="../../build/Overhaul-2D.png" alt="Основной вид"><img alt="Экспериментальная сцена" src="../../build/Overhaul-Section.png"><i></i><input id="divider" aria-label="Доля исходной 2D-проекции" type="range" min="0" max="100" value="50" oninput="move(this.value)"></figure>
+<section><b>2D · ОСНОВНОЙ ВИД</b><b>2.5D · ПРОТОТИП</b></section>
+<p>Перетащите границу на снимке. Кадры получены на одной паузе в окне 1440 × 810. Перспектива слегка меняет масштаб по краям. Поверхность и размещение комнат пока доступны в 2D. В игре переключайте вид клавишей F6.</p>
+<h2>Крупный план и рабочая партия</h2><main>
+<a href="../../build/Overhaul-Detail.png">Разрез вблизи ↗<img loading="lazy" alt="Разрез вблизи" src="../../build/Overhaul-Detail.png"></a>
+<a href="../../build/Overhaul-Start.png">Начальная площадка ↗<img loading="lazy" alt="Начальная площадка" src="../../build/Overhaul-Start.png"></a>
+<a href="../../build/Overhaul-Live.png">Новая партия в 2.5D ↗<img loading="lazy" alt="Новая партия в 2.5D" src="../../build/Overhaul-Live.png"></a>
+<a href="../../build/Overhaul-Surface.png">Поверхность ↗<img loading="lazy" alt="Поверхность" src="../../build/Overhaul-Surface.png"></a>
+<a href="../../build/Overhaul-Design.png">Чертёж камеры ↗<img loading="lazy" alt="Чертёж камеры" src="../../build/Overhaul-Design.png"></a>
+<a href="../../build/Overhaul-Card.png">Досье ↗<img loading="lazy" alt="Досье" src="../../build/Overhaul-Card.png"></a>
+<a href="../../build/Overhaul-Personnel.png">Найм и отделы ↗<img loading="lazy" alt="Найм и отделы" src="../../build/Overhaul-Personnel.png"></a>
+<a href="../../build/Overhaul-Finance.png">Финансы и снабжение ↗<img loading="lazy" alt="Финансы и снабжение" src="../../build/Overhaul-Finance.png"></a>
+</main>
+<script>function move(n){document.getElementById('divider').value=n;document.getElementById('compare').style.setProperty('--split',n+'%')}</script>
+</html>

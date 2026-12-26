@@ -137,6 +137,7 @@ func tick():
 				Logistics.tick(self)
 				ops.Custody.update(self)
 				Intel.update(self)
+				if int(s.time)%3==0: sample_wait()
 				Relations.update(self)
 			Infra.power(self)
 			Foundation.orders(self)

@@ -52,6 +52,12 @@ func run():
 	game.view.clamp_camera()
 	game.toggle_section()
 	await snap("Live")
+	var victim=m.s.people.front()
+	m.ops.Services.harm(m,victim,500,"Травма")
+	m.advance(2)
+	await process_frame
+	await process_frame
+	assert(victim.id in game.view.cutaway.casualties.remains and victim.id not in game.view.cutaway.actors)
 	game.open_menu("build")
 	assert(not game.view.cutaway)
 	print("PASS overhaul UI and scene switch")

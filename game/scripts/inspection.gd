@@ -85,12 +85,16 @@ static func study(m):
 	var t=s.study
 	if not t:
 		return ("Заявка SCP-"+s.priority if s.priority else "Протоколы")+"\n"+(O.ALARMS[s.alarm_mode] if s.alert else s.get("delay","Проверка условий"))+"\n"+(s.reports[0] if s.reports else "")
+	if t.get("recall",false):
+		return "Возврат SCP-%s  /  %s\n%s"%[t.id,("Курьер №%d"%t.porter) if t.porter else "Контейнер в модуле №%d"%s.rooms[t.parcel].id,t.reason]
 	var crew=[]
 	for uid in t.members:
 		crew.append("№"+str(uid))
 	if t.stage in [0,5]:
 		var subject=m.ops.people.get(t.subject)
-		crew.append("→ "+("блок D" if subject else "лаб.")+" №"+str(s.rooms[subject.home if subject else t.lab].id))
+		var target=subject.home if subject else t.home if t.has("porter") else t.lab
+		if target in s.rooms:
+			crew.append("→ "+("блок D" if subject else "хранилище" if t.has("porter") else "лаб.")+" №"+str(s.rooms[target].id))
 	return "%s   /   %.1f с\n%s\nУчастники  %s\n%s"%[O.STAGES[t.stage],t.elapsed,protocol(m,t.id),", ".join(crew),t.reason]
 
 static func journal(m):
