@@ -73,6 +73,8 @@ func upgrade(p) -> String:
 
 func demolish(p) -> String:
 	if p not in s.rooms: return "Выберите основание"
+	for b in s.get("bodies",{}).values():
+		if b.pos==p: return "Дождитесь вывоза погибших"
 	var r = s.rooms[p]
 	if r.has("parent"):
 		var owner=s.rooms[r.parent]

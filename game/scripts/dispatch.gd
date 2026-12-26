@@ -10,6 +10,7 @@ var jobs={}
 var facilities={}
 const Research=preload("res://scripts/research.gd")
 const Security=preload("res://scripts/security.gd")
+const Medicine=preload("res://scripts/medicine.gd")
 const Services=preload("res://scripts/services.gd")
 var dirty=true
 var roster_size=-1
@@ -150,6 +151,7 @@ func plan(m):
 		m.Containment.daily(m,self)
 		m.Containment.watch(m,self)
 	Services.repairs(m,self)
+	if m.s.get("v2",false): Medicine.plan(m,self)
 	if m.s.get("core",false):
 		m.Infra.plan(m,self)
 		m.Roster.plan(m,self)

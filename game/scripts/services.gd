@@ -47,12 +47,15 @@ static func patients(m,d):
 		var h=d.health(m,a)
 		var bed=m.NONE
 		var dist=INF
-		for p in d.facilities.get("clinic",[])+d.facilities.get("ward",[])+(d.facilities.get("quarantine",[]) if a.get("cause","")=="Нарушение содержания" else []):
+		var options=d.facilities.get("clinic",[])+d.facilities.get("ward",[])+(d.facilities.get("quarantine",[]) if a.get("cause","")=="Нарушение содержания" else [])
+		var preferred="quarantine" if a.get("cause","")=="Нарушение содержания" else "ward" if h==3 else "clinic"
+		for p in options:
 			if d.used.get(p,0)>=m.capacity(m.s.rooms[p]) or (m.s.alert and not m.s.get("core",false)):
 				continue
-			if p.distance_squared_to(a.pos)<dist and d.reachable(m,a.pos,p):
+			var cost=p.distance_squared_to(a.pos)+(2000 if m.s.get("v2",false) and m.s.rooms[p].kind!=preferred else 0)
+			if cost<dist and d.reachable(m,a.pos,p):
 				bed=p
-				dist=p.distance_squared_to(a.pos)
+				dist=cost
 		if bed==m.NONE:
 			if h<=2 or a.role not in ["guard","rapid","mtf","engineer","doctor"]:
 				d.assign(a,"wait",a.pos,"Ждёт помощи",0,"Нет доступной койки")
@@ -103,7 +106,15 @@ static func repairs(m,d):
 				d.assign(a,"repair",p,"Ремонт" if i<3 else "Обслуживание",m.s.rooms[p].id)
 
 static func perform(m,d,a,j):
+	if j.type=="support" and j.target in d.people and d.arrived(d.people[j.target],a.pos):
+		a.working=true
+		if a.role!="doctor": a.stress=maxf(0,a.stress-10*m.STEP)
 	if j.type=="care" and d.people.has(j.target):
+		if m.s.get("v2",false) and d.health(m,d.people[j.target])==1 and d.arrived(d.people[j.target],a.pos):
+			if m.Logistics.use(m,"medical",m.STEP,j):
+				a.working=true
+				d.people[j.target].hp+=O.HEAL*m.STEP
+			return
 		var b=d.people[j.target]
 		if b.hp>0 and d.arrived(b,a.pos) and m.s.rooms[a.pos].kind in ["clinic","ward","quarantine"] and not m.s.rooms[a.pos].broken:
 			a.working=true

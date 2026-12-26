@@ -32,7 +32,7 @@ static func agent(m,id):
 		if a.get("expertise",{}):
 			for object_id in a.expertise:
 				info+="SCP-%s  •  опытов %d\n"%[object_id,a.expertise[object_id]]
-		return info+"%s  /  №%03d\n%s   %d / %d\n\n%s  •  %s\nЦель  №%03d\n%s"%[m.C.STAFF[a.role][0],id,O.HEALTH[m.ops.health(m,a)],ceili(a.hp),m.ops.maximum(m,a),j.get("label",job),status,target,j.get("reason","")]
+		return info+"%s  /  №%03d\n%s   %d / %d\n\n%s  •  %s\nЦель  №%03d\n%s"%[m.C.STAFF[a.role][0],id,m.ops.Medicine.state(m,a),ceili(a.hp),m.ops.maximum(m,a),j.get("label",job),status,target,j.get("reason","")]
 	return "Сотрудник выбыл"
 
 static func room(m,p):

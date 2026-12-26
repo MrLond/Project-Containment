@@ -162,6 +162,7 @@ func tick():
 		if (a.id not in assigned or not ops.execute(self,a)) and not Response.respond(self,a):
 			Work.duty(self,a)
 	lifts.tick(self)
+	if s.get("v2",false): ops.Medicine.tick(self,ops)
 	if not unlimited:
 		s.cash += (income-expense)*STEP/DAY
 	s.stats.peak = maxf(s.stats.peak,s.cash)

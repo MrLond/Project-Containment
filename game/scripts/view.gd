@@ -329,6 +329,13 @@ func _draw():
 			actor(unit)
 			if s.get("study",{}).get("carrying",false) and unit.id==s.study.porter:
 				item(s.study.id,motion.get_pose(sim,unit).at(motion.alpha)+Vector2(11,-12))
+	for uid in s.get("bodies",{}):
+		var body=s.bodies[uid]
+		if not body.stored and visible_at(body.pos,a,b):
+			var carrier=motion.poses.get(body.carrier)
+			var place=carrier.at(motion.alpha) if carrier else Vector2(body.pos)*UNIT+motion.FEET
+			figure(body.role,uid,133,place)
 	for f in motion.fallen:
+		if f.id in s.get("bodies",{}): continue
 		if visible_at(Vector2i((f.pos/UNIT).round()),a,b):
 			figure(f.role,f.id,128+clampi(int((motion.clock-f.time)*10),0,5),f.pos)
