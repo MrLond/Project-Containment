@@ -7,6 +7,7 @@ const NONE := Vector2i(99,99)
 var lifts=preload("res://scripts/lifts.gd").new()
 var unlimited=false
 var s: Dictionary
+var upper={}
 var links := {}
 var routes := {}
 var danger := {}
@@ -37,6 +38,12 @@ func rebuild(topology_changed=true):
 	if topology_changed:
 		routes.clear()
 	cells = s.rooms.keys()
+	upper.clear()
+	for anchor in cells:
+		var room_data=s.rooms[anchor]
+		if room_data.get("height",1)>1:
+			for q in Infra.volume(anchor,room_data.get("width",1),room_data.height):
+				if q.y!=anchor.y: upper[q]=anchor
 	lifts.rebuild(self)
 	chambers.clear()
 	controls = 0

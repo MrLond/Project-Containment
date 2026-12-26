@@ -1,10 +1,11 @@
 extends RefCounted
 
-const VERSION = 5
-const CORE_SLOT="user://site-core-v1.bin"
+const VERSION = 6
+const CORE_SLOT="user://site-core-v2.bin"
 
 static func continue_game():
 	var state=restore(CORE_SLOT)
+	if state==null: state=restore("user://site-core-v1.bin")
 	return state if state!=null else restore()
 
 static func read(path: String):
@@ -13,7 +14,7 @@ static func read(path: String):
 	var f = FileAccess.open(path,FileAccess.READ)
 	if not f or f.get_length() < 40 or f.get_length() > 16000000:
 		return null
-	if f.get_32() not in [1,2,3,4,VERSION]:
+	if f.get_32() not in [1,2,3,4,5,VERSION]:
 		return null
 	var digest = f.get_buffer(32)
 	var data = f.get_buffer(f.get_length()-36)

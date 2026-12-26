@@ -51,33 +51,41 @@ static func footprint(p,width):
 		cells.append(p+i*direction)
 	return cells
 
-static func validate(m,p,kind,width):
-	if width<1 or width>3 or m.s.science<K.EXPAND[width-1]:
+static func validate(m,p,kind,width,height=1,free=false,ignore=null):
+	if width<1 or width>8 or height<1 or height>3:
+		return "Недопустимые размеры"
+	if not m.s.get("v2",false) and (width>3 or m.s.science<K.EXPAND[width-1]):
 		return "Недостаточно научных достижений"
 	if width>1 and kind in ["gate","lift","stairs","hall","safe_hall","euclid_hall","keter_hall"]:
 		return "Только один модуль"
-	var err=m.check(p,kind)
-	if err:
-		return err
-	if not m.unlimited and m.s.cash<m.C.ROOMS[kind][1]*width:
+	if height>1 and kind not in m.C.CLASSES:
+		return "Высота доступна только для камер"
+	var err=m.check(p,kind,free)
+	if err: return err
+	if not free and not m.unlimited and m.s.cash<m.C.ROOMS[kind][1]*width*height:
 		return "Не хватает средств"
-	for q in footprint(p,width):
-		if q in m.s.rooms or absi(q.x)>m.LIMIT.x:
+	for q in volume(p,width,height):
+		if q.y<m.top_floor or q in m.s.rooms or q in m.upper or absi(q.x)>m.LIMIT.x:
 			return "Не хватает места"
-		for job in m.s.projects.values():
-			if q in job.cells:
+		for j in m.s.projects.values():
+			if q in j.get("area",j.cells):
 				return "Уже запланировано"
-		if q!=p and m.neighbors(q,kind):
+		if q.y==p.y and q!=p and m.neighbors(q,kind):
 			return "Оставьте свободный край для расширения"
 	return ""
 
-static func queue(m,p,kind,width=1,upgrade=false):
+static func volume(p,width,height):
+	var area=[]
+	for i in height:
+		area.append_array(footprint(p+Vector2i.UP*i,width))
+	return area
+
+static func queue(m,p,kind,width=1,upgrade=false,height=1):
 	var s=m.s
-	var price=m.C.ROOMS[kind][1]*width
+	var price=m.C.ROOMS[kind][1]*width*height
 	if not upgrade:
-		var error=validate(m,p,kind,width)
-		if error:
-			return error
+		var error=validate(m,p,kind,width,height)
+		if error: return error
 	else:
 		var r=s.rooms[p]
 		if p in s.projects or r.level>=3 or r.broken or r.has("parent"):
@@ -85,14 +93,13 @@ static func queue(m,p,kind,width=1,upgrade=false):
 		if r.scp and s.knowledge.get(r.scp,0)<r.level:
 			return "Сначала завершите исследование SCP-"+r.scp
 		price=m.cost(r)
-	if m.unlimited:
-		price=0
+	if m.unlimited: price=0
 	if not m.unlimited and price>s.cash:
 		return "Не хватает средств"
 	if not m.counts.get("engineer",0):
 		return "Нужен инженер"
 	s.cash-=price
-	s.projects[p]={"kind":kind,"cells":footprint(p,width),"upgrade":upgrade,"price":price,"work":0.0,"duration":K.BUILD_TIME*width,"status":"Ожидание инженера"}
+	s.projects[p]={"kind":kind,"cells":footprint(p,width),"height":height,"area":volume(p,width,height),"upgrade":upgrade,"price":price,"work":0.0,"duration":K.BUILD_TIME*width*height,"status":"Ожидание инженера"}
 	m.ops.dirty=true
 	return ""
 
@@ -154,6 +161,8 @@ static func perform(m,a,j):
 				s.rooms[q].parent=p
 		if order.kind!="vault":
 			s.rooms[p].width=order.cells.size()
+			s.rooms[p].height=order.get("height",1)
+			m.rebuild()
 		s.cash=balance
 	m.ops.log_event(m,"Готово • "+m.C.ROOMS[order.kind][0])
 	s.projects.erase(p)

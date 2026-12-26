@@ -27,7 +27,7 @@ func _ready():
 		testing=true
 		preload("res://scripts/section_demo.gd").populate(sim)
 	elif not testing:
-		sim.start_site()
+		sim.start_overhaul()
 	view.sim = sim
 	add_child(view)
 	view.set_anchors_and_offsets_preset(PRESET_FULL_RECT)

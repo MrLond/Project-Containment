@@ -4,14 +4,14 @@ func room(kind, zone = 0):
 	s.uid += 1
 	return {"id":s.uid,"kind":kind,"zone":zone,"level":1,"broken":false,"wear":0,"service":s.time,"scp":""}
 
-func check(p: Vector2i, kind: String) -> String:
+func check(p: Vector2i, kind: String,free=false) -> String:
 	if p.y < top_floor:
 		return "На поверхности проходит дорога к входу"
 	if kind not in C.ROOMS or kind == "entry" or absi(p.x)>LIMIT.x or p.y>bottom_floor:
 		return "За пределами площадки"
-	if p in s.rooms:
+	if p in s.rooms or p in upper:
 		return "Клетка занята"
-	if not unlimited and s.cash < C.ROOMS[kind][1]:
+	if not free and not unlimited and s.cash < C.ROOMS[kind][1]:
 		return "Не хватает средств"
 	var adj = neighbors(p,kind)
 	if not adj:
@@ -32,9 +32,9 @@ func check(p: Vector2i, kind: String) -> String:
 			zone = r.zone
 	return ""
 
-func build(p, kind, width=1) -> String:
+func build(p, kind, width=1,height=1) -> String:
 	if s.get("core",false):
-		return Infra.queue(self,p,kind,width)
+		return Infra.queue(self,p,kind,width,false,height)
 	return install(p,kind)
 
 func install(p,kind) -> String:
@@ -71,7 +71,12 @@ func upgrade(p) -> String:
 	return ""
 
 func demolish(p) -> String:
+	if p not in s.rooms: return "Выберите основание"
 	var r = s.rooms[p]
+	if r.has("parent"):
+		var owner=s.rooms[r.parent]
+		if absi(p.x-r.parent.x)!=owner.width-1 or owner.scp or r.parent in s.projects:
+			return "Сначала освободите помещение и начните с края"
 	for job in s.get("projects",{}).values():
 		if not job.upgrade and p in neighbors(job.cells[0],job.kind) and neighbors(job.cells[0],job.kind).size()==1:
 			return "Отмените стройку за этим модулем"
@@ -112,8 +117,6 @@ func demolish(p) -> String:
 	s.cash += C.ROOMS[r.kind][1]*C.REFUND
 	if r.has("parent"):
 		var root=s.rooms[r.parent]
-		if absi(p.x-r.parent.x)!=root.width-1 or root.scp or r.parent in s.projects:
-			return "Сначала освободите помещение и начните с края"
 		root.width-=1
 	s.rooms.erase(p)
 	rebuild()

@@ -68,6 +68,12 @@ func start_site():
 	s.people.back().clearance=4
 	restored.emit()
 
+func start_overhaul():
+	start_site()
+	s.v2=true
+	rebuild()
+	restored.emit()
+
 func enable_core():
 	var legacy=not s.has("core")
 	s.merge({"core":true,"hot":{},"candidate":s.uid,"science":0,"projects":{},"trust":K.TRUST,"orders":{},"knowledge":{},"recovery":0.0})

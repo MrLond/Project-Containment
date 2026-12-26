@@ -11,6 +11,7 @@ var moved := false
 var cutaway
 var ghost = ""
 var preview = null
+var preview_height=1
 var preview_span=1
 var valid := false
 
@@ -263,15 +264,20 @@ func _draw():
 				if not no_hud:
 					plaque(base,r,id)
 					overlay(p,base,r,alarm)
+			elif p in sim.upper:
+				draw_rect(box,Color("35414b"))
+				for i in 5:
+					draw_rect(Rect2(base+Vector2(i*28,0),Vector2(3,77)),Color("566573"))
+				draw_rect(box.grow(-4),Color("a59c76"),false,1)
 			elif building:
 				draw_rect(box.grow(-1),Color("cccab43f"),false,1)
 				draw_rect(Rect2(base-Vector2(1,1),Vector2(3,3)),Color("bcb7a3a0"))
-			if not no_hud and building and (preview==p or (preview!=null and preview_span>1 and p.y==preview.y and (p.x-preview.x)*(1 if preview.x>=0 else -1) in range(1,preview_span))):
+			if not no_hud and building and (preview==p or (preview!=null and preview.y-p.y in range(preview_height) and (p.x-preview.x)*(1 if preview.x>=0 else -1) in range(preview_span))):
 				if ghost and not p in s.rooms:
 					draw_texture(art.tiles[ghost],base,Color(1,1,1,0.65))
 				draw_rect(box.grow(-1),Color("b2d994") if valid else Color("ef715e"),false,2)
 	for project in s.get("projects",{}).values():
-		for q in project.cells:
+		for q in project.get("area",project.cells):
 			if visible_at(q,a,b):
 				var corner=Vector2(q)*UNIT-Vector2(70,38)
 				if not project.upgrade:

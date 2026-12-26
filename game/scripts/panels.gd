@@ -8,6 +8,7 @@ const Inspect=preload("res://scripts/inspection.gd")
 var live: Label
 var person_id=0
 var hiring=""
+var floors=1
 var span=1
 const TITLES = {"options":"Отображение","orders":"Распоряжения","hire":"Кандидаты","person":"Сотрудник","research":"Исследования","journal":"Сводка","dept":"Сектор","build":"Стройка","modules":"Модули","staff":"Персонал","scp":"Архив SCP","finance":"Финансы","control":"Управление","system":"Дирекция","start":"УЗЕЛ 07   /   Архив","new":"Новая партия","room":"Модуль","place":"Установка","remove":"Снос","end":"Связь потеряна","card":"Досье объекта","dev":"Отладка","credits":"Источники"}
 var sim = preload("res://scripts/sim.gd").new()
@@ -137,6 +138,7 @@ func select_cell(cell):
 		else:
 			message("Поверхность   •   Дорога к КПП")
 		return
+	if page!="place": cell=sim.upper.get(cell,cell)
 	chosen = cell
 	if page == "place":
 		open_menu("place")
@@ -154,7 +156,8 @@ func frame_site():
 func start(fresh):
 	var state = Save.continue_game() if not fresh else null
 	if fresh:
-		sim.start_site()
+		if testing: sim.start_site()
+		else: sim.start_overhaul()
 	elif state != null:
 		sim.restore(state)
 		sim.enable_core()
@@ -180,6 +183,7 @@ func show_section(group):
 	open_menu("modules")
 
 func prepare(kind):
+	floors=1
 	span=1
 	mode = kind
 	if chosen in sim.s.rooms:
@@ -355,21 +359,28 @@ func content(key):
 				note("Поставьте шлюз на границе. Камеры и коридоры одного класса образуют общую зону.")
 		"place":
 			var r = C.ROOMS[mode]
-			var error = sim.Infra.validate(sim,chosen,mode,span) if s.get("core",false) else sim.check(chosen,mode)
+			var error = sim.Infra.validate(sim,chosen,mode,span,floors) if s.get("core",false) else sim.check(chosen,mode)
 			if s.get("core",false) and mode not in ["gate","lift","stairs","hall","safe_hall","euclid_hall","keter_hall"]:
 				var sizes=row()
-				for n in 3:
+				if s.get("v2",false):
+					button(sizes,"−",func(): span=maxi(1,span-1); open_menu("place"))
+					label(sizes," %d × %d "%[span,floors])
+					button(sizes,"+",func(): span=mini(8,span+1); open_menu("place"))
+					if mode in C.CLASSES:
+						action("Этажей вверх   %d   ›"%floors,func(): floors=1+floors%3; open_menu("place"))
+				for n in (0 if s.get("v2",false) else 3):
 					var pick=button(sizes,["Мал.","Сред.","Бол."][n],func(): span=n+1; open_menu("place"),GOLD if n+1==span else ICE)
 					pick.disabled=s.science<sim.K.EXPAND[n]
-				note("Размер %d   •   наука %d   /   пороги 5 и 15"%[span,s.science])
+				if not s.get("v2",false): note("Размер %d   •   наука %d   /   пороги 5 и 15"%[span,s.science])
+			view.preview_height=floors
 			view.preview_span=span
 			view.preview = chosen
 			view.valid = not error
 			reveal_cell()
-			note("%s   •   %s" % [r[0],money(r[1]*span)],GOLD,19)
+			note("%s   •   %s" % [r[0],money(r[1]*span*floors)],GOLD,19)
 			note(r[4]+"   /   $%d в день" % (r[2]*span))
 			note(error if error else "Позиция %d, %d подходит" % [chosen.x,chosen.y],RED if error else ICE)
-			action("Построить",func(): done(sim.build(chosen,mode,span),"","Заказ принят"))
+			action("Построить",func(): done(sim.build(chosen,mode,span,floors),"","Заказ принят"))
 			action("Другой модуль",open_menu.bind("modules"))
 		"room":
 			room_info()
@@ -466,6 +477,7 @@ func room_info():
 	reveal_cell()
 	note("%s   /   №%d    ур. %d" % [d[0],r.id,r.level],GOLD,19)
 	note(d[4])
+	if r.get("width",1)>1 or r.get("height",1)>1: note("Габариты %d × %d"%[r.width,r.height])
 	note("Мест %d   •   $%d в день" % [sim.capacity(r),d[2]*(1+0.2*(r.level-1))])
 	if r.has("parent"):
 		var parent=r.parent
