@@ -22,7 +22,11 @@ func _ready():
 			view.quality=clampi(cfg.get_value("visual","quality",2),0,2)
 			view.dim=cfg.get_value("visual","dim",false)
 	sim.notice.connect(message)
-	if not testing:
+	var demo="--section" in OS.get_cmdline_user_args()
+	if demo:
+		testing=true
+		preload("res://scripts/section_demo.gd").populate(sim)
+	elif not testing:
 		sim.start_site()
 	view.sim = sim
 	add_child(view)
@@ -34,12 +38,17 @@ func _ready():
 	hud.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	resized.connect(layout)
 	layout()
-	if not testing:
+	if demo:
+		view.zoom=2.6
+		view.center=Vector2(-100,59)
+		view.clamp_camera()
+		toggle_section()
+	elif not testing:
 		frame_site()
 	if not testing and Save.continue_game() != null:
 		open_menu("start")
 	else:
-		message("Выберите сотрудника, чтобы следовать за ним" if touch_ui() else "R   Исследования     •     F2   Обзор     •     F4   Слои     •     H   Скрыть панели")
+		message("Выберите сотрудника, чтобы следовать за ним" if touch_ui() else "F6   Разрез 2.5D     •     R   Исследования     •     F2   Обзор     •     F4   Слои     •     H   Скрыть панели")
 
 func layout():
 	if not is_node_ready():
@@ -249,6 +258,7 @@ func _input(event):
 		KEY_F: open_menu("finance")
 		KEY_C: open_menu("control")
 		KEY_F5: save_game()
+		KEY_F6: toggle_section()
 		KEY_HOME: view.focus_at(Vector2i.ZERO)
 		KEY_F3: open_menu("dev")
 		_: return

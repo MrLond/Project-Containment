@@ -736,7 +736,19 @@ func archive_status():
 	if s.study and s.study.id==subject: lines.append("Опыт • "+sim.ops.O.STAGES[s.study.stage])
 	return "\n".join(lines)
 
+func toggle_section():
+	if view.cutaway:
+		view.cutaway.queue_free()
+		view.cutaway=null
+	else:
+		view.cutaway=preload("res://scenes/section.tscn").instantiate()
+		view.cutaway.view=view
+		add_child(view.cutaway)
+	view.queue_redraw()
+	close()
+
 func options():
+	action("Вид 2D" if view.cutaway else "Разрез 2.5D  ·  F6",toggle_section)
 	note("ИНФОРМАЦИОННЫЙ СЛОЙ   /   L",GOLD,14)
 	for i in view.LAYERS.size():
 		action(("•  " if i==view.layer else "")+view.LAYERS[i],set_layer.bind(i),GOLD if i==view.layer else ICE)

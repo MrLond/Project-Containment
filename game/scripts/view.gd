@@ -8,6 +8,7 @@ var travelling := false
 var touches := {}
 var origin := Vector2.ZERO
 var moved := false
+var cutaway
 var ghost = ""
 var preview = null
 var preview_span=1
@@ -91,7 +92,7 @@ func finger(id: int, point: Vector2, down: bool):
 						continue
 					var pose=motion.get_pose(sim,a)
 					var target=(pose.at(motion.alpha)-Vector2(0,12))/PX
-					var dist=target.distance_to(to_world(point))*lens
+					var dist=cutaway.projections.get(a.id,Vector2.INF).distance_to(point) if cutaway else target.distance_to(to_world(point))*lens
 					if dist<nearest:
 						who=a.id
 						nearest=dist
@@ -175,6 +176,7 @@ func plaque(base,r,id):
 			draw_rect(Rect2(base+Vector2(102+i*4,71),Vector2(2,3)),ink)
 
 func _draw():
+	if cutaway: return
 	if not sim:
 		return
 	draw_set_transform(size*0.5-eye*lens,0,Vector2.ONE*lens/PX)
